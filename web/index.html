@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="QuantAtelier 量化工坊：面向中文初学者的量化机制教学工作台，离线演示定投、趋势、均值回归与期现资金费率套利。"
+    />
+    <title>QuantAtelier 量化工坊 — 量化机制教学工作台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#stage-body">跳到阶段内容</a>
+
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand" aria-label="QuantAtelier 量化工坊">
+          <span class="brand-mark" aria-hidden="true">QA</span>
+          <span class="brand-name">QuantAtelier <span class="brand-cn">量化工坊</span></span>
+        </div>
+        <div class="header-right">
+          <span
+            id="mode-badge"
+            class="badge badge-offline"
+            role="status"
+            aria-live="polite"
+          >离线教学模式</span>
+          <button
+            id="open-basics"
+            type="button"
+            class="btn btn-secondary"
+            aria-haspopup="dialog"
+          >基础概念</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="stepper" aria-label="四阶段学习路径">
+      <div class="stepper-inner" role="tablist" aria-label="阶段切换">
+        <button
+          type="button"
+          class="stepper-tab is-active"
+          id="tab-stage-1"
+          role="tab"
+          data-stage="1"
+          aria-selected="true"
+          aria-controls="stage-1"
+          tabindex="0"
+        >
+          <span class="step-pill" aria-hidden="true">1</span>
+          <span class="step-label">定投基准</span>
+        </button>
+        <button
+          type="button"
+          class="stepper-tab"
+          id="tab-stage-2"
+          role="tab"
+          data-stage="2"
+          aria-selected="false"
+          aria-controls="stage-2"
+          tabindex="-1"
+        >
+          <span class="step-pill" aria-hidden="true">2</span>
+          <span class="step-label">趋势与均值回归</span>
+        </button>
+        <button
+          type="button"
+          class="stepper-tab"
+          id="tab-stage-3"
+          role="tab"
+          data-stage="3"
+          aria-selected="false"
+          aria-controls="stage-3"
+          tabindex="-1"
+        >
+          <span class="step-pill" aria-hidden="true">3</span>
+          <span class="step-label">期现资金费率套利</span>
+        </button>
+        <button
+          type="button"
+          class="stepper-tab"
+          id="tab-stage-4"
+          role="tab"
+          data-stage="4"
+          aria-selected="false"
+          aria-controls="stage-4"
+          tabindex="-1"
+        >
+          <span class="step-pill" aria-hidden="true">4</span>
+          <span class="step-label">模拟盘与部署架构</span>
+        </button>
+      </div>
+    </nav>
+
+    <main id="stage-body" class="stage-body">
+      <section
+        class="stage-panel"
+        id="stage-1"
+        data-stage="1"
+        role="tabpanel"
+        aria-labelledby="tab-stage-1"
+      ></section>
+      <section
+        class="stage-panel"
+        id="stage-2"
+        data-stage="2"
+        role="tabpanel"
+        aria-labelledby="tab-stage-2"
+        hidden
+      ></section>
+      <section
+        class="stage-panel"
+        id="stage-3"
+        data-stage="3"
+        role="tabpanel"
+        aria-labelledby="tab-stage-3"
+        hidden
+      ></section>
+      <section
+        class="stage-panel"
+        id="stage-4"
+        data-stage="4"
+        role="tabpanel"
+        aria-labelledby="tab-stage-4"
+        hidden
+      ></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <span class="footer-disclaimer"
+          >教学模拟提示：本工具仅用于量化机制与数学直觉演示，不构成任何投资建议；历史回测与模拟盘表现不代表未来真实收益。</span
+        >
+        <span id="footer-data" class="footer-data">数据状态：正在加载…</span>
+      </div>
+    </footer>
+
+    <div id="basics-root"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <noscript>
+      <div class="noscript-note">需要启用 JavaScript 才能运行 QuantAtelier 量化工坊的交互式图表与回测。</div>
+    </noscript>
+
+    <!-- Classic script first: defines window.QUANT_ATELIER_SAMPLE when present. -->
+    <script src="./data/sample_market_data.js" onerror="window.__QA_SAMPLE_MISSING__ = true"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quantatelier"
+version = "0.1.0"
+description = "QuantAtelier local backtesting engine (stdlib-only Python backend)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+quantatelier-server = "engine.server:main"
+quantatelier-fixture = "engine.fixture:main"
+quantatelier-fetch = "engine.data_fetcher:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["engine"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
