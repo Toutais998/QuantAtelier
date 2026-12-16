@@ -57,9 +57,11 @@ Strategy `params` (defaults and valid ranges):
 | `dual_ma` | `fast` | 20 | int 2..200 |
 | `dual_ma` | `slow` | 50 | int 3..400 (`fast < slow` required) |
 | `dual_ma` | `cooldown_bars` | 0 | int 0..100 |
+| `dual_ma` | `split_ratio` | 0.0 | float 0.0..0.9 (0 disables, see §4.5) |
 | `bollinger` | `window` | 20 | int 5..200 |
 | `bollinger` | `std_mult` | 2.0 | float 0.5..4 |
 | `bollinger` | `stop_loss_pct` | 5.0 | float 0..50 (0 disables) |
+| `bollinger` | `split_ratio` | 0.0 | float 0.0..0.9 (0 disables, see §4.5) |
 | `funding_arb` | `perp_leverage` | 2.0 | float 1..20 |
 | `funding_arb` | `funding_shift` | 0.0 | float -0.005..0.005 (added to each funding rate) |
 | `funding_arb` | `exit_at_end` | true | bool |
@@ -145,6 +147,61 @@ rolling std = **population** std (`ddof = 0`), `sqrt(mean(x^2) - mean(x)^2)` com
     ledger row's `margin_ratio_pct` is `null`.
   - `total_funding`, `notional`, `spot_qty`, `perp_qty`, `perp_leverage`.
 
+### 4.5 In-Sample / Out-of-Sample Split (`split_ratio`, `dual_ma` + `bollinger` only)
+
+The split is a **reporting partition** over the same uninterrupted simulation: fills, equity and the
+anti-cheat execution rule are unchanged. `split_ratio = 0.0` disables it.
+
+- `n = len(bars)`, `split_idx = floor(n * (1 - split_ratio))`.
+- Disabled / degenerate: when `split_ratio == 0.0`, OR `split_idx < 2`, OR `n - split_idx < 2`, then
+  `extras.split = null`. In the degenerate enabled case (`0 < split_ratio` but either side < 2 bars) also
+  append warning `"insufficient_split_data"`.
+- When active, `extras.split` is:
+
+```json
+{
+  "split_ratio": 0.7,
+  "split_index": 504,
+  "in_sample_start_t": 1704067200000,
+  "in_sample_end_t": 1720000000000,
+  "out_of_sample_start_t": 1720000000000,
+  "out_of_sample_end_t": 1726655600000,
+  "degradation_pct": 12.5,
+  "overfit_flag": false,
+  "in_sample": {
+    "total_return_pct": 18.2, "cagr_pct": 30.1, "max_drawdown_pct": 6.4,
+    "sharpe": 1.72, "num_trades": 5, "bar_count": 504
+  },
+  "out_of_sample": {
+    "total_return_pct": 5.7, "cagr_pct": 11.0, "max_drawdown_pct": 4.1,
+    "sharpe": 0.91, "num_trades": 2, "bar_count": 216
+  }
+}
+```
+
+- **In-sample window**: bars `0 .. split_idx-1`; start equity = `initial_capital`.
+  `total_return_pct = (equity[split_idx-1] / initial_capital - 1) * 100`.
+- **Out-of-sample window**: bars `split_idx .. n-1`; start equity = `equity[split_idx-1]`.
+  `total_return_pct = (equity[n-1] / equity[split_idx-1] - 1) * 100`.
+- `max_drawdown_pct` per window: running peak seeded with that window's start equity, evaluated over the
+  window's equity closes; positive number (`(peak - equity)/peak*100`, 0 if start equity ≤ 0).
+- `sharpe` per window: per-bar returns `r_i = equity[i]/equity[i-1] - 1` over the window's bars
+  (`i = 1..split_idx-1` for in-sample, `i = split_idx..n-1` for out-of-sample), mean / sample std
+  (`ddof=1`, 0 when < 2 returns or std == 0) × `sqrt(365.25*24/bar_hours)`. `0` when start equity ≤ 0.
+- `cagr_pct` per window: `years = (t_end - t_start)/(365.25*86400*1000)` where `t_start` = first bar open
+  time of the window and `t_end` = last bar open time of the window; `((final/start)^(1/years) - 1)*100`;
+  `0` if `years <= 0`, `-100` if `final <= 0`.
+- `num_trades` per window (partition by entry timestamp, mutually exclusive, sum = total trades):
+  in-sample counts `trades` with `entry_t <= in_sample_end_t`; out-of-sample counts `trades` with
+  `entry_t >= out_of_sample_start_t`.
+- `bar_count`: `split_idx` (in-sample) and `n - split_idx` (out-of-sample).
+- `degradation_pct = in_sample.total_return_pct - out_of_sample.total_return_pct`.
+- `overfit_flag = true` iff `(in_sample.total_return_pct > 0 and out_of_sample.total_return_pct < 0)`
+  or `degradation_pct >= 20.0`. When true, append warning `"overfit_suspected"` to `warnings`.
+- Every strategy response carries `extras.split`; it is `null` for `dca`, `funding_arb`, and disabled
+  `dual_ma`/`bollinger` runs. Python and JS must implement this section verbatim (parity-checked by
+  `scripts/check_parity.sh`).
+
 ## 5. Trades / Fills Record Shapes
 
 - `fills`: `{t, side: "buy"|"sell", price, qty, notional, fee, cash_after, position_after}`
@@ -190,7 +247,9 @@ rolling std = **population** std (`ddof = 0`), `sqrt(mean(x^2) - mean(x)^2)` com
 - Server rounds outgoing floats to 6 decimals; JS offline path returns raw floats (parity tolerance: rel 1e-4 / abs 1e-4).
 - Warnings are non-fatal strings: `"insufficient_data"` (`len(bars) < 2`, all strategies),
   `"high_leverage"` (`perp_leverage > 5`), `"margin_call"` (liquidated),
-  `"invalid_entry_price"` (`funding_arb` with non-positive bar-1 entry prices).
+  `"invalid_entry_price"` (`funding_arb` with non-positive bar-1 entry prices),
+  `"insufficient_split_data"` / `"overfit_suspected"` (§4.5).
+- `extras` always contains a `split` key: `null` unless an active §4.5 split applies.
 - Request/bar validation parity: numeric params must be JSON numbers (no numeric strings), integer params must be
   integral (`20.5` rejected), booleans must be JSON booleans, `params` must be a plain object, every bar must have
   ≥ 6 fields with finite numeric `t`, `open`, `close`, and `timeframe` ∈ {15m,1h,4h,1d}. Both implementations
@@ -242,3 +301,54 @@ Local dev shortcuts: `python3 -m http.server 8000 -d web` (offline) or `uv run p
 - `engine/simulator.py` — §3–§7 implementation, pure functions, no I/O.
 - `engine/server.py` — §8 HTTP bridge serving `web/` + JSON API.
 - `tests/test_simulator.py` (+ optional extra files) — pytest suite per project verification contract.
+
+### 10.1 Live Fetch Verification (2026-12-17, Toutais-Mac)
+
+Environment: macOS (`Toutais-Mac`), proxy env vars (`http_proxy`/`https_proxy`/`ALL_PROXY`)
+unset during the live runs; `_build_opener()` was also sanity-checked with synthetic proxy env
+vars and maps both `http`/`https` through the inherited proxy settings.
+
+Exact CLI commands (each exit status `0`, stderr empty):
+
+```bash
+uv run python -m engine.data_fetcher --symbol BTCUSDT --timeframe 1h --limit 500 --source binance
+uv run python -m engine.data_fetcher --symbol BTCUSDT --timeframe 1h --limit 500 --source okx
+```
+
+Results:
+
+| Source | Status | Wall latency | Bars | Funding events | Basis | Range (ms) | Gap report |
+|---|---|---|---|---|---|---|---|
+| `binance` | working (exit 0) | 2.01 s | 500 | 62 | `null` | `1795636800000 .. 1797433200000` | `has_gaps=false`, `missing_bars=0`, `gaps=0` |
+| `okx` | working (exit 0) | 1.97 s | 500 | 62 | `null` | `1795636800000 .. 1797433200000` | `has_gaps=false`, `missing_bars=0`, `gaps=0` |
+
+Neither source failed: no geo-block, HTTP error, timeout, or schema mismatch was observed, so
+`engine/data_fetcher.py` required no changes. Both CLIs printed:
+
+```text
+[fetch] source=<binance|okx> symbol=BTCUSDT timeframe=1h bars=500 start=1795636800000 end=1797433200000 -> data/cache/BTCUSDT_1h.json
+[fetch] gaps=0 (contiguous UTC bars)
+```
+
+Cache path: `data/cache/BTCUSDT_1h.json` (both sources write the same `dataset_id`; latest run
+was `source=binance`, 500 bars, 62 funding events, ~32.6 KB). `git check-ignore -v
+data/cache/BTCUSDT_1h.json` resolved to `.gitignore:15:data/*` (exit 0), confirming the cache is
+ignored by git.
+
+Server verification on `http://127.0.0.1:8799` (stopped cleanly afterward):
+
+- `POST /api/fetch` `{"symbol":"BTCUSDT","timeframe":"1h","source":"fixture","limit":120}`
+  -> HTTP 200, `bars=120`, `source=fixture`, ~0.03 s.
+- `POST /api/fetch` `{"symbol":"BTCUSDT","timeframe":"1h","source":"binance","limit":500}`
+  -> HTTP 200, `bars=500`, `source=binance`, 62 funding events, ~1.73 s; inline `dataset` carries
+the live bars and cache was updated to the live Binance dataset.
+- `GET /api/datasets` -> HTTP 200, 12 entries; `BTCUSDT_1h` is present (because the canonical
+fixture shares the same `dataset_id` and `list_datasets` prefers fixtures over cache duplicates,
+the list summary shows the 720-bar fixture while `data/cache/BTCUSDT_1h.json` holds the live
+500-bar dataset).
+- `POST /api/simulate` on `dataset_id=BTCUSDT_1h` (`dual_ma`, `split_ratio=0.7`) -> HTTP 200;
+`equity` has 720 points, `extras.split` is active (`split_index=216`, `degradation_pct=-10.411751`,
+`overfit_flag=false`).
+
+Recommended default source: `binance` (matches the existing CLI/server default; both public
+sources work on this Mac at ~2 s for 500 bars, with `okx` as a viable fallback).

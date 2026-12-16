@@ -960,3 +960,378 @@ def test_funding_arb_non_positive_entry_price_warns_and_holds_cash():
     assert result["metrics"]["final_equity"] == pytest.approx(10000.0, abs=1e-9)
     for row in result["extras"]["ledger"]:
         assert row["margin_ratio_pct"] is None
+
+
+# ---------------------------------------------------------------------------
+# In-sample / out-of-sample split (§4.5)
+# ---------------------------------------------------------------------------
+
+
+def _expected_window_sharpe(returns, bar_hours=1.0):
+    """Independent sample-std Sharpe implementation for hand-checked tests."""
+    count = len(returns)
+    if count < 2:
+        return 0.0
+    mean = sum(returns) / count
+    variance = sum((r - mean) ** 2 for r in returns) / (count - 1)
+    if variance <= 0:
+        return 0.0
+    return mean / math.sqrt(variance) * math.sqrt(365.25 * 24.0 / bar_hours)
+
+
+
+def _hand_checked_split_dataset():
+    """Dual-MA series with one trade entered in-sample and one in OOS.
+
+    With o == c for every bar and fast=2, slow=3, zero fees/slippage:
+    signal at bar 3 -> buy bar 4 open (=102), sell bar 8 open (=106),
+    re-enter bar 9 open (=109), remain long through bar 11 close (=111).
+    split_idx = floor(12 * 0.5) = 6, so the OOS window starts at bar 6.
+    """
+    closes = [100, 100, 100, 101, 102, 104, 103, 105, 106, 109, 110, 111]
+    bars = make_bars([(c, c) for c in closes])
+    return make_dataset(bars), bars
+
+
+def test_split_window_math_hand_checked_dual_ma():
+    dataset, bars = _hand_checked_split_dataset()
+    initial = 10000.0
+    result = simulate(
+        dataset,
+        req(
+            "dual_ma",
+            initial_capital=initial,
+            fee_bps=0,
+            slippage_bps=0,
+            params={
+                "fast": 2,
+                "slow": 3,
+                "cooldown_bars": 0,
+                "split_ratio": 0.5,
+            },
+        ),
+    )
+
+    # Hand-derived equity path from the two fills.
+    qty1 = initial / 102.0
+    cash1 = qty1 * 106.0
+    qty2 = cash1 / 109.0
+    expected_equity = [
+        initial,
+        initial,
+        initial,
+        initial,
+        initial,
+        qty1 * 104.0,
+        qty1 * 103.0,
+        qty1 * 105.0,
+        cash1,
+        cash1,
+        qty2 * 110.0,
+        qty2 * 111.0,
+    ]
+    for (_, eq), expected in zip(result["equity"], expected_equity):
+        assert eq == pytest.approx(expected, abs=1e-9)
+
+    assert len(result["trades"]) == 2
+    first, second = result["trades"]
+    assert first["entry_t"] == bars[4][0] and first["exit_t"] == bars[8][0]
+    assert first["open"] is False
+    assert second["entry_t"] == bars[9][0] and second["open"] is True
+
+    split = result["extras"]["split"]
+    assert split is not None
+    assert split["split_ratio"] == 0.5
+    assert split["split_index"] == 6
+    assert split["in_sample_start_t"] == bars[0][0]
+    assert split["in_sample_end_t"] == bars[5][0]
+    assert split["out_of_sample_start_t"] == bars[6][0]
+    assert split["out_of_sample_end_t"] == bars[11][0]
+
+    in_window = split["in_sample"]
+    out_window = split["out_of_sample"]
+    assert in_window["bar_count"] == 6
+    assert out_window["bar_count"] == 6
+
+    # total_return_pct: IS starts at initial; OOS starts at equity[5].
+    expected_in_total = (104.0 / 102.0 - 1.0) * 100.0
+    expected_out_total = ((106.0 * 111.0) / (104.0 * 109.0) - 1.0) * 100.0
+    assert in_window["total_return_pct"] == pytest.approx(
+        expected_in_total, abs=1e-9
+    )
+    assert out_window["total_return_pct"] == pytest.approx(
+        expected_out_total, abs=1e-9
+    )
+    assert split["degradation_pct"] == pytest.approx(
+        expected_in_total - expected_out_total, abs=1e-9
+    )
+
+    # cagr_pct: years spans first-to-last bar open time of each window.
+    ms_per_year = 365.25 * 86400.0 * 1000.0
+    is_years = (bars[5][0] - bars[0][0]) / ms_per_year
+    oos_years = (bars[11][0] - bars[6][0]) / ms_per_year
+    expected_in_cagr = (
+        math.exp(math.log(104.0 / 102.0) / is_years) - 1.0
+    ) * 100.0
+    expected_out_cagr = (
+        math.exp(
+            math.log((106.0 * 111.0) / (104.0 * 109.0)) / oos_years
+        )
+        - 1.0
+    ) * 100.0
+    assert in_window["cagr_pct"] == pytest.approx(expected_in_cagr, rel=1e-9)
+    assert out_window["cagr_pct"] == pytest.approx(expected_out_cagr, rel=1e-9)
+
+    # max_drawdown_pct: OOS peak seeded with equity[5]; bar 6 drops 1/104.
+    assert in_window["max_drawdown_pct"] == pytest.approx(0.0, abs=1e-12)
+    assert out_window["max_drawdown_pct"] == pytest.approx(
+        (1.0 / 104.0) * 100.0, abs=1e-9
+    )
+
+    # sharpe: OOS includes return from equity[5] to equity[6] (-1/104).
+    in_returns = [0.0, 0.0, 0.0, 0.0, 2.0 / 102.0]
+    out_returns = [
+        -1.0 / 104.0,
+        2.0 / 103.0,
+        1.0 / 105.0,
+        0.0,
+        1.0 / 109.0,
+        1.0 / 110.0,
+    ]
+    assert in_window["sharpe"] == pytest.approx(
+        _expected_window_sharpe(in_returns), abs=1e-9
+    )
+    assert out_window["sharpe"] == pytest.approx(
+        _expected_window_sharpe(out_returns), abs=1e-9
+    )
+
+    # Trade counts partition by entry_t, even though trade 1 exits in OOS.
+    assert in_window["num_trades"] == 1
+    assert out_window["num_trades"] == 1
+    assert (
+        in_window["num_trades"] + out_window["num_trades"]
+        == result["metrics"]["num_trades"]
+        == 2
+    )
+
+    assert split["overfit_flag"] is False
+    assert "overfit_suspected" not in result["warnings"]
+    assert "insufficient_split_data" not in result["warnings"]
+
+
+def test_split_fills_and_equity_identical_with_split_on_and_off():
+    dataset, bars = _hand_checked_split_dataset()
+    cases = [
+        (
+            "dual_ma",
+            {"fast": 2, "slow": 3, "cooldown_bars": 0},
+        ),
+        (
+            "bollinger",
+            {"window": 5, "std_mult": 1.5, "stop_loss_pct": 0},
+        ),
+    ]
+    for strategy, base_params in cases:
+        off = simulate(
+            dataset,
+            req(
+                strategy,
+                params={**base_params, "split_ratio": 0.0},
+            ),
+        )
+        on = simulate(
+            dataset,
+            req(
+                strategy,
+                params={**base_params, "split_ratio": 0.5},
+            ),
+        )
+        assert off["extras"]["split"] is None
+        assert on["extras"]["split"] is not None
+        assert on["fills"] == off["fills"]
+        assert on["equity"] == off["equity"]
+        assert on["drawdown"] == off["drawdown"]
+        assert on["trades"] == off["trades"]
+        assert on["metrics"] == off["metrics"]
+        # Sanity: split only reports, it never alters the simulated series.
+        assert len(on["equity"]) == len(bars)
+
+
+def test_split_overfit_flag_true_first_clause_is_positive_then_negative():
+    # Same entry timing as the hand-checked series, then a drop that exits in
+    # OOS at loss. IS return > 0, OOS return < 0, degradation < 20.
+    closes = [100, 100, 100, 101, 102, 104, 103, 100, 99, 98, 97, 96]
+    bars = make_bars([(c, c) for c in closes])
+    dataset = make_dataset(bars)
+    result = simulate(
+        dataset,
+        req(
+            "dual_ma",
+            fee_bps=0,
+            slippage_bps=0,
+            params={
+                "fast": 2,
+                "slow": 3,
+                "cooldown_bars": 0,
+                "split_ratio": 0.5,
+            },
+        ),
+    )
+    split = result["extras"]["split"]
+    assert split is not None
+    assert split["in_sample"]["total_return_pct"] > 0
+    assert split["out_of_sample"]["total_return_pct"] < 0
+    assert split["degradation_pct"] < 20.0
+    assert split["overfit_flag"] is True
+    assert "overfit_suspected" in result["warnings"]
+
+
+def test_split_overfit_flag_true_second_clause_is_large_degradation():
+    # Price spikes in-sample; OOS exits slightly above the split close so both
+    # windows are positive, but degradation >= 20 triggers overfit on its own.
+    closes = [100, 100, 100, 101, 102, 150, 130, 100, 100, 100, 100, 100]
+    opens = list(closes)
+    opens[8] = 156.0  # exit fill on bar 8 open after bar 7 sell signal
+    bars = make_bars([(o, c) for o, c in zip(opens, closes)])
+    dataset = make_dataset(bars)
+    result = simulate(
+        dataset,
+        req(
+            "dual_ma",
+            fee_bps=0,
+            slippage_bps=0,
+            params={
+                "fast": 2,
+                "slow": 3,
+                "cooldown_bars": 0,
+                "split_ratio": 0.5,
+            },
+        ),
+    )
+    split = result["extras"]["split"]
+    assert split is not None
+    assert split["in_sample"]["total_return_pct"] > 0
+    assert split["out_of_sample"]["total_return_pct"] > 0
+    assert split["degradation_pct"] >= 20.0
+    assert split["overfit_flag"] is True
+    assert "overfit_suspected" in result["warnings"]
+
+
+@pytest.mark.parametrize(
+    "n_bars,split_ratio",
+    [
+        (3, 0.5),  # split_idx = 1 -> in-sample side < 2 bars
+        (100, 0.005),  # split_idx = 99 -> out-of-sample side has 1 bar
+    ],
+)
+def test_split_insufficient_data_returns_null_and_warns(n_bars, split_ratio):
+    bars = make_bars([(100.0, 100.0) for _ in range(n_bars)])
+    dataset = make_dataset(bars)
+    result = simulate(
+        dataset,
+        req(
+            "dual_ma",
+            params={
+                "fast": 2,
+                "slow": 3,
+                "split_ratio": split_ratio,
+            },
+        ),
+    )
+    assert result["extras"]["split"] is None
+    assert "insufficient_split_data" in result["warnings"]
+    assert "overfit_suspected" not in result["warnings"]
+
+
+def test_split_null_for_non_split_strategies_and_disabled():
+    bars = make_bars([(100.0 + i * 0.1, 100.5 + i * 0.1) for i in range(30)])
+    dataset = make_dataset(
+        bars,
+        funding=[[bars[i][0], 0.0001] for i in (8, 16, 24)],
+        basis_bps=[[bar[0], 3.0] for bar in bars],
+    )
+
+    dca = simulate(
+        dataset,
+        req(
+            "dca",
+            params={"interval_bars": 5, "amount_per_buy": 500, "split_ratio": 0.5},
+        ),
+    )
+    assert "split" in dca["extras"] and dca["extras"]["split"] is None
+    assert "split_ratio" not in dca["params"]
+
+    funding = simulate(
+        dataset,
+        req(
+            "funding_arb",
+            params={"perp_leverage": 2.0, "split_ratio": 0.5},
+        ),
+    )
+    assert "split" in funding["extras"] and funding["extras"]["split"] is None
+    assert "split_ratio" not in funding["params"]
+
+    for strategy, params in (
+        ("dual_ma", {"fast": 2, "slow": 3, "split_ratio": 0.0}),
+        ("bollinger", {"window": 5, "std_mult": 2.0, "split_ratio": 0.0}),
+    ):
+        disabled = simulate(dataset, req(strategy, params=params))
+        assert "split" in disabled["extras"]
+        assert disabled["extras"]["split"] is None
+        assert disabled["params"]["split_ratio"] == 0.0
+        assert "insufficient_split_data" not in disabled["warnings"]
+
+
+def test_split_bollinger_active_reports_partition():
+    dataset, bars = _hand_checked_split_dataset()
+    result = simulate(
+        dataset,
+        req(
+            "bollinger",
+            params={
+                "window": 5,
+                "std_mult": 1.5,
+                "stop_loss_pct": 0,
+                "split_ratio": 0.6,
+            },
+        ),
+    )
+    split = result["extras"]["split"]
+    assert split is not None
+    assert split["split_ratio"] == 0.6
+    assert split["split_index"] == 4  # floor(12 * 0.4)
+    assert split["in_sample"]["bar_count"] == 4
+    assert split["out_of_sample"]["bar_count"] == 8
+    assert split["in_sample_start_t"] == bars[0][0]
+    assert split["in_sample_end_t"] == bars[3][0]
+    assert split["out_of_sample_start_t"] == bars[4][0]
+    assert split["out_of_sample_end_t"] == bars[11][0]
+    assert (
+        split["in_sample"]["num_trades"] + split["out_of_sample"]["num_trades"]
+        == result["metrics"]["num_trades"]
+    )
+
+
+@pytest.mark.parametrize("strategy", ["dual_ma", "bollinger"])
+@pytest.mark.parametrize("bad_value", [-0.1, 0.95, 1.0, "0.5", True])
+def test_split_ratio_out_of_range_or_non_numeric_rejected(strategy, bad_value):
+    bars = make_bars([(100.0, 101.0) for _ in range(30)])
+    dataset = make_dataset(bars)
+    with pytest.raises(ValidationError):
+        simulate(dataset, req(strategy, params={"split_ratio": bad_value}))
+
+
+@pytest.mark.parametrize("strategy", ["dual_ma", "bollinger"])
+def test_split_ratio_bounds_accepted(strategy):
+    bars = make_bars([(100.0 + i, 100.5 + i) for i in range(30)])
+    dataset = make_dataset(bars)
+    for value in (0.0, 0.9):
+        result = simulate(dataset, req(strategy, params={"split_ratio": value}))
+        assert result["params"]["split_ratio"] == value
+    accepted = simulate(dataset, req(strategy, params={"split_ratio": 0.9}))
+    split = accepted["extras"]["split"]
+    assert split is not None
+    expected_index = math.floor(30 * (1.0 - 0.9))
+    assert split["split_index"] == expected_index
+    assert split["in_sample"]["bar_count"] == expected_index
+    assert split["out_of_sample"]["bar_count"] == 30 - expected_index

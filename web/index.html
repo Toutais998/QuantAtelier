@@ -8,6 +8,7 @@
       content="QuantAtelier 量化工坊：面向中文初学者的量化机制教学工作台，离线演示定投、趋势、均值回归与期现资金费率套利。"
     />
     <title>QuantAtelier 量化工坊 — 量化机制教学工作台</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -15,9 +16,41 @@
 
     <header class="app-header">
       <div class="header-inner">
-        <div class="brand" aria-label="QuantAtelier 量化工坊">
-          <span class="brand-mark" aria-hidden="true">QA</span>
-          <span class="brand-name">QuantAtelier <span class="brand-cn">量化工坊</span></span>
+        <div class="header-left">
+          <button
+            id="open-profile"
+            type="button"
+            class="profile-chip"
+            aria-haspopup="dialog"
+            aria-controls="profile-drawer"
+            aria-expanded="false"
+            title="打开 Toutais 的量化档案"
+          >
+            <span class="profile-avatar" aria-hidden="true">T</span>
+            <span class="profile-chip-name">Toutais</span>
+          </button>
+          <span class="header-divider" aria-hidden="true"></span>
+          <button
+            id="brand-home"
+            type="button"
+            class="brand"
+            aria-label="QuantAtelier 量化工坊 — 返回总览"
+          >
+            <svg class="brand-logo" viewBox="0 0 48 48" width="30" height="30" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="3" width="42" height="42" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+              <line x1="3" y1="24" x2="45" y2="24" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.28"/>
+              <line x1="24" y1="3" x2="24" y2="45" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.28"/>
+              <path d="M12 35 L24 10 L36 35" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" opacity="0.42"/>
+              <circle cx="24" cy="10" r="2.2" fill="currentColor"/>
+              <line x1="16" y1="20" x2="16" y2="34" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="13.5" y="24" width="5" height="6" rx="1" fill="currentColor" opacity="0.45"/>
+              <line x1="24" y1="15" x2="24" y2="33" stroke="var(--accent, #1C5D99)" stroke-width="1.8"/>
+              <rect x="21" y="19" width="6" height="9" rx="1" fill="var(--accent, #1C5D99)"/>
+              <line x1="32" y1="13" x2="32" y2="29" stroke="var(--up, #157F56)" stroke-width="1.6"/>
+              <rect x="29.5" y="16" width="5" height="8" rx="1" fill="var(--up, #157F56)"/>
+            </svg>
+            <span class="brand-name">QuantAtelier <span class="brand-cn">量化工坊</span></span>
+          </button>
         </div>
         <div class="header-right">
           <span
@@ -26,6 +59,12 @@
             role="status"
             aria-live="polite"
           >离线教学模式</span>
+          <button
+            id="open-tour"
+            type="button"
+            class="btn btn-ghost"
+            aria-haspopup="dialog"
+          >引导</button>
           <button
             id="open-basics"
             type="button"
@@ -36,17 +75,31 @@
       </div>
     </header>
 
-    <nav class="stepper" aria-label="四阶段学习路径">
+    <nav class="stepper" aria-label="教学工坊与模拟实盘导航">
       <div class="stepper-inner" role="tablist" aria-label="阶段切换">
+        <span class="nav-zone-label" aria-hidden="true">教学工坊</span>
         <button
           type="button"
           class="stepper-tab is-active"
+          id="tab-stage-0"
+          role="tab"
+          data-stage="0"
+          aria-selected="true"
+          aria-controls="stage-0"
+          tabindex="0"
+        >
+          <span class="step-pill" aria-hidden="true">0</span>
+          <span class="step-label">总览</span>
+        </button>
+        <button
+          type="button"
+          class="stepper-tab"
           id="tab-stage-1"
           role="tab"
           data-stage="1"
-          aria-selected="true"
+          aria-selected="false"
           aria-controls="stage-1"
-          tabindex="0"
+          tabindex="-1"
         >
           <span class="step-pill" aria-hidden="true">1</span>
           <span class="step-label">定投基准</span>
@@ -77,6 +130,8 @@
           <span class="step-pill" aria-hidden="true">3</span>
           <span class="step-label">期现资金费率套利</span>
         </button>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <span class="nav-zone-label" aria-hidden="true">模拟实盘</span>
         <button
           type="button"
           class="stepper-tab"
@@ -94,12 +149,21 @@
     </nav>
 
     <main id="stage-body" class="stage-body">
+      <div id="app-error" class="app-error" role="alert" hidden></div>
+      <section
+        class="stage-panel"
+        id="stage-0"
+        data-stage="0"
+        role="tabpanel"
+        aria-labelledby="tab-stage-0"
+      ></section>
       <section
         class="stage-panel"
         id="stage-1"
         data-stage="1"
         role="tabpanel"
         aria-labelledby="tab-stage-1"
+        hidden
       ></section>
       <section
         class="stage-panel"
@@ -136,7 +200,9 @@
       </div>
     </footer>
 
+    <div id="profile-root"></div>
     <div id="basics-root"></div>
+    <div id="tour-root"></div>
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
     <noscript>
@@ -145,6 +211,22 @@
 
     <!-- Classic script first: defines window.QUANT_ATELIER_SAMPLE when present. -->
     <script src="./data/sample_market_data.js" onerror="window.__QA_SAMPLE_MISSING__ = true"></script>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js" onerror="window.__QA_BOOT_ERROR__ = '模块加载失败'"></script>
+    <script>
+      // Visible startup fallback if the ES module entry never boots.
+      window.setTimeout(function () {
+        if (window.__QA_READY__) return;
+        var box = document.getElementById('app-error');
+        if (!box) return;
+        box.hidden = false;
+        box.textContent =
+          '应用启动失败：未能加载 ./app.js 或初始化超时。请确认静态服务器正常提供 web/ 目录并刷新重试。';
+        var badge = document.getElementById('mode-badge');
+        if (badge) {
+          badge.textContent = '启动异常';
+          badge.className = 'badge badge-down';
+        }
+      }, 6000);
+    </script>
   </body>
 </html>

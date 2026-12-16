@@ -1,5 +1,6 @@
-// QuantAtelier — application entry: state, stepper routing, mode badge,
-// Basics drawer wiring, dataset bootstrap through bridge, and stage mounting.
+// QuantAtelier — application entry: two-zone nav routing (0..4), Overview
+// dashboard, profile drawer, guided tour, Basics drawer, bridge datasets and
+// stage mounting.
 
 import {
   detectMode,
@@ -13,6 +14,16 @@ import {
 import { initTermTooltips, showToast } from './js/ui.js';
 import { initBasics } from './js/basics.js';
 import {
+  initProfile,
+  recordVisitStage,
+  recordDataset,
+  touchActive,
+  subscribeProfile,
+  subscribeTelemetry,
+} from './js/profile.js';
+import { initOverview } from './js/overview.js';
+import { initTour } from './js/tour.js';
+import {
   createStage1,
   createStage2,
   createStage3,
@@ -20,7 +31,9 @@ import {
 } from './js/stages.js';
 
 const STAGE_COUNT = 4;
+const LAST_STAGE = 4;
 const STAGE_LABELS = {
+  0: '0 总览',
   1: '1 定投基准',
   2: '2 趋势与均值回归',
   3: '3 期现资金费率套利',
@@ -31,8 +44,13 @@ const appState = {
   mode: 'offline',
   datasets: [],
   initialDataset: null,
-  activeStage: 1,
+  activeStage: 0,
   controllers: {},
+  overview: null,
+  profile: null,
+  tour: null,
+  basics: null,
+  booted: false,
 };
 
 function updateModeBadge() {
@@ -66,9 +84,19 @@ function updateFooter() {
   } else {
     stateText = '数据状态：未找到内置教学样本（web/data/sample_market_data.js）';
   }
-  if (ds) stateText += ` · 当前 ${ds.dataset_id || ds.symbol || ''}`;
+  if (ds) {
+    const label = ds.symbol && ds.timeframe ? `${ds.symbol} ${ds.timeframe}` : ds.dataset_id || '';
+    if (label) stateText += ` · 当前 ${label}`;
+  }
   footer.textContent = stateText;
   footer.title = connected ? '数值来自本地 Python 引擎' : '数值由浏览器离线 JS 引擎计算';
+}
+
+function handleActiveDataset(dataset) {
+  if (!dataset || !dataset.dataset_id) return;
+  appState.initialDataset = dataset;
+  recordDataset(dataset.dataset_id);
+  updateFooter();
 }
 
 function selectInitialDataset(datasets) {
@@ -88,8 +116,16 @@ function selectInitialDataset(datasets) {
 }
 
 function setActiveStage(stage, { focus = false } = {}) {
-  const next = Math.max(1, Math.min(STAGE_COUNT, Number(stage) || 1));
+  const n = Number(stage);
+  const next = Number.isFinite(n)
+    ? Math.max(0, Math.min(LAST_STAGE, Math.trunc(n)))
+    : 0;
+  const prev = appState.activeStage;
+  if (prev === 0 && next !== 0) {
+    appState.overview?.onLeave?.();
+  }
   appState.activeStage = next;
+
   document.querySelectorAll('.stepper-tab').forEach((btn) => {
     const active = Number(btn.dataset.stage) === next;
     btn.classList.toggle('is-active', active);
@@ -101,6 +137,14 @@ function setActiveStage(stage, { focus = false } = {}) {
     const active = Number(panel.dataset.stage) === next;
     panel.hidden = !active;
   });
+
+  if (next === 0 && prev !== 0) {
+    appState.overview?.onEnter?.();
+  }
+  if (next >= 1 && prev !== next) {
+    recordVisitStage(next);
+  }
+
   // Give chart ResizeObservers a nudge after the panel becomes visible.
   setTimeout(() => {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -109,7 +153,7 @@ function setActiveStage(stage, { focus = false } = {}) {
   }, 30);
 }
 
-function wireStepper() {
+function wireNav() {
   const buttons = Array.from(document.querySelectorAll('.stepper-tab'));
   buttons.forEach((btn, idx) => {
     btn.addEventListener('click', () => setActiveStage(Number(btn.dataset.stage)));
@@ -121,6 +165,10 @@ function wireStepper() {
       if (target) setActiveStage(Number(target.dataset.stage), { focus: true });
     });
   });
+  const brandBtn = document.getElementById('brand-home');
+  if (brandBtn) {
+    brandBtn.addEventListener('click', () => setActiveStage(0));
+  }
 }
 
 function mountStages() {
@@ -128,6 +176,8 @@ function mountStages() {
     datasets: appState.datasets,
     initialDataset: appState.initialDataset,
     mode: getMode(),
+    onActiveDataset: handleActiveDataset,
+    onOpenProfile: () => appState.profile?.open?.(),
   };
   const factories = {
     1: createStage1,
@@ -151,17 +201,52 @@ function mountStages() {
   }
 }
 
+function showStartupError(err) {
+  const box = document.getElementById('app-error');
+  const message = err?.message || String(err || '未知错误');
+  if (box) {
+    box.hidden = false;
+    box.innerHTML = '';
+    const title = document.createElement('strong');
+    title.textContent = '应用启动失败：';
+    const detail = document.createElement('span');
+    detail.textContent = `${message}。请确认 web/data/sample_market_data.js 与 js/ 模块完整，或刷新页面重试。`;
+    box.append(title, detail);
+  }
+  const badge = document.getElementById('mode-badge');
+  if (badge) {
+    badge.textContent = '启动异常';
+    badge.className = 'badge badge-down';
+  }
+  const activePanel = document.getElementById(`stage-${appState.activeStage}`);
+  if (activePanel && activePanel.childElementCount === 0) {
+    const p = document.createElement('div');
+    p.className = 'callout callout-danger';
+    p.textContent = `应用初始化失败：${message}`;
+    activePanel.appendChild(p);
+  }
+}
+
 async function bootstrap() {
+  window.__QA_READY__ = true;
   initTermTooltips();
 
-  const openBasicsBtn = document.getElementById('open-basics');
-  initBasics({ openButton: openBasicsBtn });
+  const basics = initBasics({ openButton: document.getElementById('open-basics') });
+  appState.basics = basics;
+  appState.profile = initProfile({ openButton: document.getElementById('open-profile') });
+  wireNav();
 
-  wireStepper();
-  setActiveStage(1);
+  appState.overview = initOverview(document.getElementById('stage-0'), {
+    onNavigateStage: (stage) => setActiveStage(stage),
+    openBasics: () => basics.open(),
+    openProfile: () => appState.profile?.open?.(),
+    openTour: (trigger) =>
+      appState.tour?.open({ trigger: trigger || document.getElementById('open-tour') }),
+  });
 
   // Render the offline shell immediately while the health probe runs.
   updateModeBadge();
+  setActiveStage(0);
 
   try {
     await detectMode();
@@ -182,7 +267,15 @@ async function bootstrap() {
   appState.initialDataset = selectInitialDataset(appState.datasets);
   updateFooter();
   mountStages();
+  appState.overview?.theater?.reload?.();
+  touchActive();
   updateFooter();
+
+  // Tour is wired after Overview/Stage panels exist so every spotlight target
+  // resolves; it auto-opens once if qa.tour.v1.dismissed is false.
+  appState.tour = initTour({
+    ensureOverview: () => setActiveStage(0),
+  });
 
   const saved = getModeInfo();
   if (!appState.initialDataset && saved.mode === 'offline') {
@@ -191,25 +284,24 @@ async function bootstrap() {
       showToast('未找到内置教学样本，界面将以空状态展示。', 'warn');
     }
   }
+  appState.booted = true;
 }
+
+// Keep footer/profile telemetry labels reactive if profile resets elsewhere.
+subscribeProfile(() => updateFooter());
+subscribeTelemetry(() => updateFooter());
 
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       bootstrap().catch((err) => {
-        const badge = document.getElementById('mode-badge');
-        if (badge) badge.textContent = '离线教学模式';
-        const panel = document.getElementById('stage-1');
-        if (panel) {
-          const p = document.createElement('div');
-          p.className = 'callout callout-danger';
-          p.textContent = `应用初始化失败：${err?.message || '未知错误'}`;
-          panel.appendChild(p);
-        }
+        showStartupError(err);
       });
     });
   } else {
-    bootstrap().catch(() => {});
+    bootstrap().catch((err) => {
+      showStartupError(err);
+    });
   }
 }
 

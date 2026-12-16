@@ -8,8 +8,8 @@ const STRATEGIES = ['dca', 'dual_ma', 'bollinger', 'funding_arb'];
 
 const DEFAULT_PARAMS = {
   dca: { interval_bars: 24, amount_per_buy: 100 },
-  dual_ma: { fast: 20, slow: 50, cooldown_bars: 0 },
-  bollinger: { window: 20, std_mult: 2.0, stop_loss_pct: 5.0 },
+  dual_ma: { fast: 20, slow: 50, cooldown_bars: 0, split_ratio: 0.0 },
+  bollinger: { window: 20, std_mult: 2.0, stop_loss_pct: 5.0, split_ratio: 0.0 },
   funding_arb: { perp_leverage: 2.0, funding_shift: 0.0, exit_at_end: true },
 };
 
@@ -78,19 +78,27 @@ export function normalizeConfig(config = {}) {
     const fast = asInt(raw.fast, 20);
     const slow = asInt(raw.slow, 50);
     const cooldown_bars = asInt(raw.cooldown_bars, 0);
+    const split_ratio = Object.prototype.hasOwnProperty.call(raw, 'split_ratio')
+      ? asNumber(raw.split_ratio, NaN)
+      : 0.0;
     checkRange('fast', fast, 2, 200);
     checkRange('slow', slow, 3, 400);
     if (!(fast < slow)) throw invalid('fast 必须小于 slow');
     checkRange('cooldown_bars', cooldown_bars, 0, 100);
-    params = { fast, slow, cooldown_bars };
+    checkRange('split_ratio', split_ratio, 0.0, 0.9);
+    params = { fast, slow, cooldown_bars, split_ratio };
   } else if (strategy === 'bollinger') {
     const window = asInt(raw.window, 20);
     const std_mult = asNumber(raw.std_mult, 2.0);
     const stop_loss_pct = asNumber(raw.stop_loss_pct, 5.0);
+    const split_ratio = Object.prototype.hasOwnProperty.call(raw, 'split_ratio')
+      ? asNumber(raw.split_ratio, NaN)
+      : 0.0;
     checkRange('window', window, 5, 200);
     checkRange('std_mult', std_mult, 0.5, 4);
     checkRange('stop_loss_pct', stop_loss_pct, 0, 50);
-    params = { window, std_mult, stop_loss_pct };
+    checkRange('split_ratio', split_ratio, 0.0, 0.9);
+    params = { window, std_mult, stop_loss_pct, split_ratio };
   } else {
     const perp_leverage = asNumber(raw.perp_leverage, 2.0);
     const funding_shift = asNumber(raw.funding_shift, 0.0);
@@ -238,8 +246,8 @@ function emptyResult(dataset, config, prices) {
     drawdown,
     fills: [],
     trades: [],
-    extras: {},
-    warnings: ['empty_dataset'],
+    extras: { split: null },
+    warnings: [],
   };
 }
 
@@ -311,6 +319,148 @@ function finishResponse(dataset, config, prices, { equity, fills, trades, extras
     trades,
     extras,
     warnings,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 4.5 In-sample / out-of-sample split reporting (reporting partition only)
+// ---------------------------------------------------------------------------
+function windowTotalReturnPct(finalEquity, startEquity) {
+  if (!(startEquity > 0)) return 0;
+  return (finalEquity / startEquity - 1) * 100;
+}
+
+function windowCagrPct(finalEquity, startEquity, tStart, tEnd) {
+  const years = (Number(tEnd) - Number(tStart)) / (365.25 * 86400 * 1000);
+  if (!(years > 0)) return 0;
+  if (!(finalEquity > 0)) return -100;
+  if (!(startEquity > 0)) return 0;
+  const ratio = finalEquity / startEquity;
+  if (!(ratio > 0)) return -100;
+  try {
+    const growth = Math.exp(Math.log(ratio) / years);
+    if (!Number.isFinite(growth)) return ratio < 1 ? -100 : 0;
+    return (growth - 1) * 100;
+  } catch {
+    return ratio < 1 ? -100 : 0;
+  }
+}
+
+function windowMaxDrawdownPct(windowEquity, startEquity) {
+  if (!(startEquity > 0)) return 0;
+  let peak = startEquity;
+  let maxDd = 0;
+  for (const eq of windowEquity) {
+    if (eq > peak) peak = eq;
+    if (peak > 0) {
+      const loss = ((peak - eq) / peak) * 100;
+      if (loss > maxDd) maxDd = loss;
+    }
+  }
+  return maxDd;
+}
+
+function windowSharpe(returns, timeframe, startEquity) {
+  if (!(startEquity > 0)) return 0;
+  const count = returns.length;
+  if (count < 2) return 0;
+  let mean = 0;
+  for (const r of returns) mean += r;
+  mean /= count;
+  let variance = 0;
+  for (const r of returns) {
+    const d = r - mean;
+    variance += d * d;
+  }
+  variance /= count - 1;
+  if (!(variance > 0) || !Number.isFinite(variance)) return 0;
+  const std = Math.sqrt(variance);
+  if (std === 0) return 0;
+  const barsPerYear = (365.25 * 24) / barHours(timeframe);
+  return (mean / std) * Math.sqrt(barsPerYear);
+}
+
+function equityReturns(equity, startIndex, endIndex) {
+  const out = [];
+  for (let i = startIndex; i < endIndex; i += 1) {
+    const prev = equity[i - 1];
+    out.push(prev === 0 ? 0 : equity[i] / prev - 1);
+  }
+  return out;
+}
+
+function buildSplit(equitySeries, trades, timeframe, initialCapital, splitRatio) {
+  if (splitRatio === 0.0) return { split: null, warning: null };
+  const n = equitySeries.length;
+  const splitIdx = Math.floor(n * (1 - splitRatio));
+  if (splitIdx < 2 || n - splitIdx < 2) {
+    return { split: null, warning: 'insufficient_split_data' };
+  }
+  const times = equitySeries.map((p) => p[0]);
+  const equity = equitySeries.map((p) => p[1]);
+
+  const inStartT = times[0];
+  const inEndT = times[splitIdx - 1];
+  const outStartT = times[splitIdx];
+  const outEndT = times[n - 1];
+
+  const inStartEquity = initialCapital;
+  const inFinalEquity = equity[splitIdx - 1];
+  const inTotal = windowTotalReturnPct(inFinalEquity, inStartEquity);
+  const inCagr = windowCagrPct(inFinalEquity, inStartEquity, inStartT, inEndT);
+  const inDd = windowMaxDrawdownPct(equity.slice(0, splitIdx), inStartEquity);
+  const inReturns = equityReturns(equity, 1, splitIdx);
+  const inSharpe = windowSharpe(inReturns, timeframe, inStartEquity);
+
+  const outStartEquity = equity[splitIdx - 1];
+  const outFinalEquity = equity[n - 1];
+  const outTotal = windowTotalReturnPct(outFinalEquity, outStartEquity);
+  const outCagr = windowCagrPct(outFinalEquity, outStartEquity, outStartT, outEndT);
+  const outDd = windowMaxDrawdownPct(equity.slice(splitIdx), outStartEquity);
+  const outReturns = equityReturns(equity, splitIdx, n);
+  const outSharpe = windowSharpe(outReturns, timeframe, outStartEquity);
+
+  let inNumTrades = 0;
+  let outNumTrades = 0;
+  for (const trade of trades || []) {
+    const entryT = trade ? trade.entry_t : null;
+    if (entryT === null || entryT === undefined) continue;
+    if (entryT <= inEndT) inNumTrades += 1;
+    if (entryT >= outStartT) outNumTrades += 1;
+  }
+
+  const degradationPct = inTotal - outTotal;
+  const overfitFlag = Boolean(
+    (inTotal > 0 && outTotal < 0) || degradationPct >= 20.0,
+  );
+  return {
+    split: {
+      split_ratio: splitRatio,
+      split_index: splitIdx,
+      in_sample_start_t: inStartT,
+      in_sample_end_t: inEndT,
+      out_of_sample_start_t: outStartT,
+      out_of_sample_end_t: outEndT,
+      degradation_pct: degradationPct,
+      overfit_flag: overfitFlag,
+      in_sample: {
+        total_return_pct: inTotal,
+        cagr_pct: inCagr,
+        max_drawdown_pct: inDd,
+        sharpe: inSharpe,
+        num_trades: inNumTrades,
+        bar_count: splitIdx,
+      },
+      out_of_sample: {
+        total_return_pct: outTotal,
+        cagr_pct: outCagr,
+        max_drawdown_pct: outDd,
+        sharpe: outSharpe,
+        num_trades: outNumTrades,
+        bar_count: n - splitIdx,
+      },
+    },
+    warning: overfitFlag ? 'overfit_suspected' : null,
   };
 }
 
@@ -441,6 +591,7 @@ function simulateDca(dataset, config, prices) {
         frictionless,
         total_invested: totalInvested,
       },
+      split: null,
     },
     warnings: [],
   });
@@ -705,6 +856,7 @@ function emptyFundingExtras(times, basis, leverage, n, equityValue) {
     spot_qty: 0,
     perp_qty: 0,
     perp_leverage: leverage,
+    split: null,
   };
 }
 
@@ -933,6 +1085,7 @@ function simulateFundingArb(dataset, config, prices) {
       spot_qty: spotQty,
       perp_qty: perpQty,
       perp_leverage,
+      split: null,
     },
     warnings,
   });
@@ -962,8 +1115,27 @@ export function simulate(dataset, rawConfig = {}) {
   } else {
     result = simulateFundingArb(ds, config, prices);
   }
-  if (prices.n < 2 && !result.warnings.includes('insufficient_data')) {
-    result.warnings.push('insufficient_data');
+  const warnings = result.warnings || (result.warnings = []);
+  if (config.strategy === 'dual_ma' || config.strategy === 'bollinger') {
+    if (prices.n < 2 && !warnings.includes('insufficient_data')) {
+      warnings.push('insufficient_data');
+    }
+    const splitOutcome = buildSplit(
+      result.equity || [],
+      result.trades || [],
+      result.timeframe || dataset.timeframe || '1h',
+      config.initial_capital,
+      config.params.split_ratio,
+    );
+    result.extras = { ...(result.extras || {}), split: splitOutcome.split };
+    if (splitOutcome.warning && !warnings.includes(splitOutcome.warning)) {
+      warnings.push(splitOutcome.warning);
+    }
+  } else {
+    result.extras = { ...(result.extras || {}), split: null };
+    if (prices.n < 2 && !warnings.includes('insufficient_data')) {
+      warnings.push('insufficient_data');
+    }
   }
   return result;
 }

@@ -41,11 +41,13 @@ DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
         "fast": 20,
         "slow": 50,
         "cooldown_bars": 0,
+        "split_ratio": 0.0,
     },
     "bollinger": {
         "window": 20,
         "std_mult": 2.0,
         "stop_loss_pct": 5.0,
+        "split_ratio": 0.0,
     },
     "funding_arb": {
         "perp_leverage": 2.0,
@@ -64,11 +66,13 @@ PARAM_RANGES: dict[str, dict[str, tuple[str, float, float]]] = {
         "fast": ("int", 2, 200),
         "slow": ("int", 3, 400),
         "cooldown_bars": ("int", 0, 100),
+        "split_ratio": ("float", 0.0, 0.9),
     },
     "bollinger": {
         "window": ("int", 5, 200),
         "std_mult": ("float", 0.5, 4.0),
         "stop_loss_pct": ("float", 0.0, 50.0),
+        "split_ratio": ("float", 0.0, 0.9),
     },
     "funding_arb": {
         "perp_leverage": ("float", 1.0, 20.0),
@@ -1132,6 +1136,188 @@ def _simulate_funding_arb(
 
 
 # ---------------------------------------------------------------------------
+# In-sample / out-of-sample split reporting (§4.5)
+# ---------------------------------------------------------------------------
+
+
+def _window_total_return_pct(
+    final_equity: float, start_equity: float
+) -> float:
+    if start_equity <= 0:
+        return 0.0
+    return (final_equity / start_equity - 1.0) * 100.0
+
+
+def _window_cagr_pct(
+    final_equity: float,
+    start_equity: float,
+    t_start: Any,
+    t_end: Any,
+) -> float:
+    years = (float(t_end) - float(t_start)) / (365.25 * 86400.0 * 1000.0)
+    if years <= 0:
+        return 0.0
+    if final_equity <= 0:
+        return -100.0
+    if start_equity <= 0:
+        return 0.0
+    ratio = final_equity / start_equity
+    if ratio <= 0:
+        return -100.0
+    try:
+        return (math.exp(math.log(ratio) / years) - 1.0) * 100.0
+    except (OverflowError, ValueError):
+        return -100.0 if ratio < 1 else 0.0
+
+
+def _window_max_drawdown_pct(
+    window_equity: list[float], start_equity: float
+) -> float:
+    """Max drawdown within a window, peak seeded with window start equity."""
+    if start_equity <= 0:
+        return 0.0
+    peak = start_equity
+    max_dd = 0.0
+    for eq in window_equity:
+        if eq > peak:
+            peak = eq
+        if peak > 0:
+            loss = (peak - eq) / peak * 100.0
+            if loss > max_dd:
+                max_dd = loss
+    return max_dd
+
+
+def _window_sharpe(
+    returns: list[float], timeframe: str, start_equity: float
+) -> float:
+    """Mean / sample std (ddof=1) * sqrt(bars_per_year) for a window."""
+    if start_equity <= 0:
+        return 0.0
+    count = len(returns)
+    if count < 2:
+        return 0.0
+    mean = sum(returns) / count
+    variance = sum((r - mean) ** 2 for r in returns) / (count - 1)
+    if variance <= 0 or not math.isfinite(variance):
+        return 0.0
+    std = math.sqrt(variance)
+    if std == 0:
+        return 0.0
+    bars_per_year = 365.25 * 24.0 / TIMEFRAME_HOURS[timeframe]
+    return mean / std * math.sqrt(bars_per_year)
+
+
+def _equity_returns(
+    equity: list[float], start_index: int, end_index: int
+) -> list[float]:
+    """Per-bar simple returns for ``i`` in ``[start_index, end_index)``."""
+    out: list[float] = []
+    for i in range(start_index, end_index):
+        prev = equity[i - 1]
+        out.append(0.0 if prev == 0 else equity[i] / prev - 1.0)
+    return out
+
+
+def _build_split(
+    bars: list[list[Any]],
+    equity: list[float],
+    trades: list[dict[str, Any]],
+    timeframe: str,
+    initial_capital: float,
+    split_ratio: float,
+    warnings: list[str],
+) -> dict[str, Any] | None:
+    """Build the §4.5 reporting partition, or ``None`` when disabled/degenerate."""
+    if split_ratio == 0.0:
+        return None
+    n = len(bars)
+    split_idx = math.floor(n * (1.0 - split_ratio))
+    if split_idx < 2 or n - split_idx < 2:
+        if "insufficient_split_data" not in warnings:
+            warnings.append("insufficient_split_data")
+        return None
+
+    times = [bar[0] for bar in bars]
+    in_sample_start_t = times[0]
+    in_sample_end_t = times[split_idx - 1]
+    out_of_sample_start_t = times[split_idx]
+    out_of_sample_end_t = times[n - 1]
+
+    in_start_equity = initial_capital
+    in_final_equity = equity[split_idx - 1]
+    in_total = _window_total_return_pct(in_final_equity, in_start_equity)
+    in_cagr = _window_cagr_pct(
+        in_final_equity, in_start_equity, in_sample_start_t, in_sample_end_t
+    )
+    in_dd = _window_max_drawdown_pct(
+        equity[:split_idx], in_start_equity
+    )
+    in_returns = _equity_returns(equity, 1, split_idx)
+    in_sharpe = _window_sharpe(in_returns, timeframe, in_start_equity)
+
+    out_start_equity = equity[split_idx - 1]
+    out_final_equity = equity[n - 1]
+    out_total = _window_total_return_pct(out_final_equity, out_start_equity)
+    out_cagr = _window_cagr_pct(
+        out_final_equity,
+        out_start_equity,
+        out_of_sample_start_t,
+        out_of_sample_end_t,
+    )
+    out_dd = _window_max_drawdown_pct(
+        equity[split_idx:], out_start_equity
+    )
+    out_returns = _equity_returns(equity, split_idx, n)
+    out_sharpe = _window_sharpe(out_returns, timeframe, out_start_equity)
+
+    in_num_trades = 0
+    out_num_trades = 0
+    for trade in trades:
+        entry_t = trade.get("entry_t")
+        if entry_t is None:
+            continue
+        if entry_t <= in_sample_end_t:
+            in_num_trades += 1
+        if entry_t >= out_of_sample_start_t:
+            out_num_trades += 1
+
+    degradation_pct = in_total - out_total
+    overfit_flag = bool(
+        (in_total > 0.0 and out_total < 0.0) or degradation_pct >= 20.0
+    )
+    if overfit_flag and "overfit_suspected" not in warnings:
+        warnings.append("overfit_suspected")
+
+    return {
+        "split_ratio": split_ratio,
+        "split_index": split_idx,
+        "in_sample_start_t": in_sample_start_t,
+        "in_sample_end_t": in_sample_end_t,
+        "out_of_sample_start_t": out_of_sample_start_t,
+        "out_of_sample_end_t": out_of_sample_end_t,
+        "degradation_pct": degradation_pct,
+        "overfit_flag": overfit_flag,
+        "in_sample": {
+            "total_return_pct": in_total,
+            "cagr_pct": in_cagr,
+            "max_drawdown_pct": in_dd,
+            "sharpe": in_sharpe,
+            "num_trades": in_num_trades,
+            "bar_count": split_idx,
+        },
+        "out_of_sample": {
+            "total_return_pct": out_total,
+            "cagr_pct": out_cagr,
+            "max_drawdown_pct": out_dd,
+            "sharpe": out_sharpe,
+            "num_trades": out_num_trades,
+            "bar_count": n - split_idx,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
 
@@ -1188,6 +1374,18 @@ def simulate(dataset: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]
     metrics = _compute_metrics(
         equity, bars, timeframe, initial_capital, fills, trades
     )
+    if strategy in ("dual_ma", "bollinger"):
+        extras["split"] = _build_split(
+            bars,
+            equity,
+            trades,
+            timeframe,
+            initial_capital,
+            float(params["split_ratio"]),
+            warnings,
+        )
+    else:
+        extras["split"] = None
 
     times = [bar[0] for bar in bars]
     equity_series = [[times[i], equity[i]] for i in range(len(bars))]

@@ -41,6 +41,12 @@ import {
   stage4Callouts,
   trendStrength,
 } from './pedagogy.js';
+import {
+  getProfile,
+  subscribeProfile,
+  recordSimRun,
+  markStageMastery,
+} from './profile.js';
 
 const CAPITAL = 10000;
 const DEFAULT_FEE = 10;
@@ -137,6 +143,50 @@ function makeSelect(id, options, value) {
   return select;
 }
 
+function makeToolbarSelect(id, labelText, options, value, onChange) {
+  const wrap = document.createElement('div');
+  wrap.className = 'toolbar-group';
+  const select = makeSelect(id, options, value);
+  const label = document.createElement('label');
+  label.className = 'toolbar-label';
+  label.htmlFor = id;
+  label.textContent = labelText;
+  select.addEventListener('change', () => onChange(select.value));
+  wrap.append(label, select);
+  return { wrap, select };
+}
+
+function ensureSelectOption(select, value, label) {
+  if (!select || value === null || value === undefined) return;
+  const str = String(value);
+  if (![...select.options].some((o) => o.value === str)) {
+    const o = document.createElement('option');
+    o.value = str;
+    o.textContent = label || str;
+    select.appendChild(o);
+  }
+  select.value = str;
+}
+
+function symbolOptions(ctx, currentSymbol = null) {
+  const set = new Set();
+  for (const d of ctx?.datasets || []) {
+    if (d && d.symbol) set.add(d.symbol);
+  }
+  if (currentSymbol) set.add(currentSymbol);
+  if (set.size === 0) set.add('BTCUSDT');
+  return [...set].sort().map((sym) => ({ value: sym, label: sym }));
+}
+
+function notifyActiveDataset(ctx, dataset) {
+  if (!dataset || typeof ctx?.onActiveDataset !== 'function') return;
+  try {
+    ctx.onActiveDataset(dataset);
+  } catch {
+    /* footer sync errors must not break stages */
+  }
+}
+
 function timeIndexMap(dataset) {
   const map = new Map();
   if (dataset && Array.isArray(dataset.bars)) {
@@ -178,8 +228,11 @@ function fillKpi(kpiEl, cards) {
 // ===========================================================================
 export function createStage1(container, ctx = {}) {
   let dataset = ctx.initialDataset || getDataset('BTCUSDT_1h') || null;
+  let symbol = dataset?.symbol || 'BTCUSDT';
+  let timeframe = dataset?.timeframe || '1h';
   let lastResult = null;
   let runId = 0;
+  let loadSeq = 0;
 
   const state = {
     interval_bars: 24,
@@ -192,6 +245,30 @@ export function createStage1(container, ctx = {}) {
   grid.className = 'stage-grid';
   const main = document.createElement('div');
   main.className = 'stage-main';
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar stage-toolbar';
+  const symbolCtrl = makeToolbarSelect(
+    's1-symbol',
+    '标的',
+    symbolOptions(ctx, symbol),
+    symbol,
+    (value) => {
+      symbol = value;
+      reloadDataset();
+    },
+  );
+  const tfCtrl = makeToolbarSelect(
+    's1-timeframe',
+    '时间周期',
+    ['15m', '1h', '4h', '1d'].map((t) => ({ value: t, label: t })),
+    timeframe,
+    (value) => {
+      timeframe = value;
+      reloadDataset();
+    },
+  );
+  toolbar.append(symbolCtrl.wrap, tfCtrl.wrap);
+
   const kpi = document.createElement('div');
   kpi.className = 'kpi-grid kpi-grid--5 stage-kpi';
 
@@ -209,6 +286,7 @@ export function createStage1(container, ctx = {}) {
   });
   charts.appendChild(priceCard.card);
   charts.appendChild(equityCard.card);
+  main.appendChild(toolbar);
   main.appendChild(kpi);
   main.appendChild(charts);
 
@@ -412,7 +490,7 @@ export function createStage1(container, ctx = {}) {
     renderCallouts(lessons.body, stage1Callouts({ result: res }));
   }
 
-  async function run() {
+  async function run({ countRun = true } = {}) {
     const id = ++runId;
     if (!dataset) {
       renderEmpty(
@@ -434,6 +512,8 @@ export function createStage1(container, ctx = {}) {
     try {
       const res = await postSimulate(request);
       if (id !== runId) return;
+      recordSimRun(dataset.dataset_id || request.dataset_id, { countRun });
+      if (countRun) markStageMastery(1);
       renderResult(res);
     } catch (err) {
       if (id !== runId) return;
@@ -441,12 +521,52 @@ export function createStage1(container, ctx = {}) {
     }
   }
 
-  function setDataset(ds) {
+  async function resolveDataset(sym, tf) {
+    const candidates = [`${sym}_${tf}`, `${String(sym).toUpperCase()}_${tf}`];
+    for (const id of candidates) {
+      const ds = getDataset(id);
+      if (ds) return ds;
+    }
+    try {
+      const list = await listDatasets();
+      const found =
+        list.find((d) => d.symbol === sym && d.timeframe === tf) ||
+        list.find((d) => d.dataset_id === `${sym}_${tf}`);
+      if (found) return getDataset(found.dataset_id);
+    } catch {
+      /* bridge handles offline fallback */
+    }
+    return null;
+  }
+
+  async function reloadDataset() {
+    const seq = ++loadSeq;
+    const ds = await resolveDataset(symbol, timeframe);
+    if (seq !== loadSeq) return;
     dataset = ds || null;
+    if (dataset) {
+      symbol = dataset.symbol || symbol;
+      timeframe = dataset.timeframe || timeframe;
+      ensureSelectOption(symbolCtrl.select, symbol, symbol);
+      ensureSelectOption(tfCtrl.select, timeframe, timeframe);
+      notifyActiveDataset(ctx, dataset);
+    }
     run();
   }
 
-  run();
+  function setDataset(ds) {
+    dataset = ds || null;
+    if (dataset) {
+      symbol = dataset.symbol || symbol;
+      timeframe = dataset.timeframe || timeframe;
+      ensureSelectOption(symbolCtrl.select, symbol, symbol);
+      ensureSelectOption(tfCtrl.select, timeframe, timeframe);
+      notifyActiveDataset(ctx, dataset);
+    }
+    run();
+  }
+
+  run({ countRun: false });
   return { setDataset, getResult: () => lastResult, refresh: run };
 }
 
@@ -465,6 +585,7 @@ export function createStage2(container, ctx = {}) {
     strategy: 'dual_ma',
     fee_bps: DEFAULT_FEE,
     slippage_bps: DEFAULT_SLIP,
+    splitRatio: 0,
     dual_ma: { fast: 20, slow: 50, cooldown_bars: 0 },
     bollinger: { window: 20, std_mult: 2.0, stop_loss_pct: 5.0 },
   };
@@ -478,6 +599,18 @@ export function createStage2(container, ctx = {}) {
 
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar stage-toolbar';
+  const symbolSel = makeSelect('s2-symbol', symbolOptions(ctx, symbol), symbol);
+  symbolSel.addEventListener('change', () => {
+    symbol = symbolSel.value;
+    reloadDataset();
+  });
+  const symWrap = document.createElement('div');
+  symWrap.className = 'toolbar-group';
+  const symLabel = document.createElement('label');
+  symLabel.className = 'toolbar-label';
+  symLabel.htmlFor = 's2-symbol';
+  symLabel.textContent = '标的';
+  symWrap.append(symLabel, symbolSel);
   const tfSeg = createSegmented({
     options: [
       { value: '15m', label: '15m' },
@@ -517,7 +650,7 @@ export function createStage2(container, ctx = {}) {
   stratLabel.className = 'toolbar-label';
   stratLabel.textContent = '策略';
   stratWrap.append(stratLabel, stratSeg.el);
-  toolbar.append(tfWrap, stratWrap);
+  toolbar.append(symWrap, tfWrap, stratWrap);
 
   const kpi = document.createElement('div');
   kpi.className = 'kpi-grid stage-kpi';
@@ -553,6 +686,24 @@ export function createStage2(container, ctx = {}) {
   charts.appendChild(priceCard.card);
   charts.appendChild(equityCard.card);
 
+  const splitPanel = document.createElement('div');
+  splitPanel.className = 'panel stage-split';
+  const splitHead = document.createElement('div');
+  splitHead.className = 'panel-head';
+  const splitTitleWrap = document.createElement('div');
+  const splitTitle = document.createElement('h2');
+  splitTitle.className = 'panel-title';
+  splitTitle.textContent = '样本内 / 样本外切分检验';
+  const splitSub = document.createElement('p');
+  splitSub.className = 'panel-sub';
+  splitSub.textContent =
+    '按时间比例切分样本内（IS）与样本外（OOS）仅做报告统计：成交、手续费与 T+1 开盘执行全程不变。';
+  splitTitleWrap.append(splitTitle, splitSub);
+  splitHead.appendChild(splitTitleWrap);
+  const splitBody = document.createElement('div');
+  splitBody.className = 'panel-body split-body';
+  splitPanel.append(splitHead, splitBody);
+
   const tablePanel = document.createElement('div');
   tablePanel.className = 'panel stage-table';
   const tableHead = document.createElement('div');
@@ -570,7 +721,7 @@ export function createStage2(container, ctx = {}) {
   tableBody.className = 'panel-body';
   tablePanel.append(tableHead, tableBody);
 
-  main.append(toolbar, kpi, charts, tablePanel);
+  main.append(toolbar, kpi, charts, splitPanel, tablePanel);
 
   const controls = makePanel('参数面板', 'rail-controls');
   const controlsHint = document.createElement('p');
@@ -615,7 +766,51 @@ export function createStage2(container, ctx = {}) {
       schedule();
     },
   });
-  controls.body.append(feeCtrl.el, slipCtrl.el);
+  const splitDivider = document.createElement('div');
+  splitDivider.className = 'rail-divider';
+  splitDivider.textContent = '样本内 / 样本外切分';
+  const splitCtrl = createSliderRow({
+    id: 's2-split-ratio',
+    label: '样本外比例（split_ratio）',
+    min: 0,
+    max: 0.9,
+    step: 0.05,
+    value: state.splitRatio,
+    format: (v) => (v <= 0 ? '关闭' : `${Math.round(v * 100)}%`),
+    hint: '0 = 关闭切分；>0 时按时间切分内部训练/验证区间（0.3 / 0.5 / 0.7 预设）。',
+    onInput: (v) => {
+      state.splitRatio = Math.round(v * 100) / 100;
+      syncSplitPresets();
+      schedule();
+    },
+  });
+  const splitPresetSeg = createSegmented({
+    options: [
+      { value: '0', label: '关闭' },
+      { value: '0.3', label: '30%' },
+      { value: '0.5', label: '50%' },
+      { value: '0.7', label: '70%' },
+    ],
+    value: '0',
+    ariaLabel: '样本外比例预设',
+    onChange: (value) => {
+      state.splitRatio = Number(value);
+      splitCtrl.setValue(state.splitRatio);
+      schedule();
+    },
+  });
+  splitPresetSeg.el.classList.add('split-presets');
+  function syncSplitPresets() {
+    const match = [0, 0.3, 0.5, 0.7].find((v) => Math.abs(v - state.splitRatio) < 1e-9);
+    splitPresetSeg.setValue(match !== undefined ? String(match) : '');
+  }
+  controls.body.append(
+    feeCtrl.el,
+    slipCtrl.el,
+    splitDivider,
+    splitCtrl.el,
+    splitPresetSeg.el,
+  );
 
   const lessons = makePanel('为什么', 'rail-lessons');
   lessons.body.className = 'panel-body lesson-list';
@@ -736,6 +931,139 @@ export function createStage2(container, ctx = {}) {
     }
   }
 
+  function renderSplit(res, request) {
+    splitBody.innerHTML = '';
+    if (!res) {
+      splitBody.appendChild(
+        createCallout({
+          tone: 'info',
+          title: '等待回测结果',
+          text: '加载带足够 K 线的数据集后，可设置 split_ratio 查看样本内 / 样本外对比。',
+        }),
+      );
+      return;
+    }
+    const split = res.extras?.split || null;
+    const ratio = Number(request?.params?.split_ratio ?? 0);
+    if (!split) {
+      if (ratio > 0 && (res.warnings || []).includes('insufficient_split_data')) {
+        splitBody.appendChild(
+          createCallout({
+            tone: 'warn',
+            title: '切分样本不足（insufficient_split_data）',
+            text: `当前 split_ratio = ${ratio}，但切点任一侧不足 2 根 K 线，未生成样本外统计；请更换周期或降低切分比例。`,
+          }),
+        );
+      } else {
+        splitBody.appendChild(
+          createCallout({
+            tone: 'info',
+            title: '样本外切分已关闭',
+            text: '将右侧 split_ratio 滑块从 0 调高（或点击 30% / 50% / 70% 预设），即可在不改变交易执行的前提下生成样本内 / 样本外对比。',
+          }),
+        );
+      }
+      return;
+    }
+
+    const head = document.createElement('div');
+    head.className = 'split-summary';
+    const badges = document.createElement('div');
+    badges.className = 'split-badges';
+    badges.append(
+      createBadge(`切分 ${Math.round(split.split_ratio * 100)}%`, 'offline'),
+      createBadge(`切点 第 ${split.split_index} 根`, 'offline'),
+      createBadge(
+        split.overfit_flag ? '过拟合预警' : '样本外通过检查',
+        split.overfit_flag ? 'down' : 'connected',
+      ),
+    );
+    const degradation = document.createElement('span');
+    degradation.className = `split-degradation tone-${
+      split.degradation_pct >= 20 ? 'down' : split.degradation_pct >= 0 ? 'warn' : 'up'
+    }`;
+    degradation.textContent = `收益衰减 ${fmtPct(split.degradation_pct, 2, true)}`;
+    head.append(badges, degradation);
+
+    const grid = document.createElement('div');
+    grid.className = 'split-compare';
+    const sides = [
+      {
+        title: '样本内 (IS)',
+        data: split.in_sample,
+        range: `${fmtDateTime(split.in_sample_start_t, dataset.timeframe)} → ${fmtDateTime(
+          split.in_sample_end_t,
+          dataset.timeframe,
+        )}`,
+      },
+      {
+        title: '样本外 (OOS)',
+        data: split.out_of_sample,
+        range: `${fmtDateTime(split.out_of_sample_start_t, dataset.timeframe)} → ${fmtDateTime(
+          split.out_of_sample_end_t,
+          dataset.timeframe,
+        )}`,
+      },
+    ];
+    for (const side of sides) {
+      const card = document.createElement('article');
+      card.className = 'split-card';
+      const cardHead = document.createElement('div');
+      cardHead.className = 'split-card-head';
+      const titleEl = document.createElement('h3');
+      titleEl.className = 'split-card-title';
+      titleEl.textContent = side.title;
+      const bars = document.createElement('span');
+      bars.className = 'split-card-bars';
+      bars.textContent = `${side.data.bar_count} 根 K 线`;
+      cardHead.append(titleEl, bars);
+      const rangeEl = document.createElement('div');
+      rangeEl.className = 'split-card-range';
+      rangeEl.textContent = side.range;
+      const metrics = document.createElement('dl');
+      metrics.className = 'split-metrics';
+      const rows = [
+        {
+          label: '收益率',
+          value: fmtPct(side.data.total_return_pct, 2, true),
+          tone: side.data.total_return_pct >= 0 ? 'up' : 'down',
+        },
+        { label: '夏普比率', value: fmtNum(side.data.sharpe, 2), tone: 'neutral' },
+        { label: '最大回撤', value: fmtPct(side.data.max_drawdown_pct, 2), tone: 'neutral' },
+        { label: '交易数', value: String(side.data.num_trades), tone: 'neutral' },
+      ];
+      for (const row of rows) {
+        const dt = document.createElement('dt');
+        dt.textContent = row.label;
+        const dd = document.createElement('dd');
+        dd.className = `tone-${row.tone}`;
+        dd.textContent = row.value;
+        metrics.append(dt, dd);
+      }
+      card.append(cardHead, rangeEl, metrics);
+      grid.appendChild(card);
+    }
+
+    const callout = createCallout({
+      tone: split.overfit_flag ? 'danger' : 'info',
+      title: split.overfit_flag
+        ? '过拟合预警（overfit_suspected）'
+        : '样本外一致性检查',
+      text: `样本内收益 ${fmtPct(split.in_sample.total_return_pct, 2, true)}，样本外收益 ${fmtPct(
+        split.out_of_sample.total_return_pct,
+        2,
+        true,
+      )}，衰减 ${fmtPct(
+        split.degradation_pct,
+        2,
+        true,
+      )}。当“样本内为正且样本外转负”或“衰减 ≥ 20%”时判定过拟合；当前${
+        split.overfit_flag ? '已触发预警，请谨慎外推样本内结论。' : '未触发阈值。'
+      }`,
+    });
+    splitBody.append(head, grid, callout);
+  }
+
   function renderEmpty(message) {
     fillKpi(kpi, [
       { label: '策略收益率', value: '—' },
@@ -750,6 +1078,7 @@ export function createStage2(container, ctx = {}) {
     equityCard.setLegend([]);
     tableBody.innerHTML = '';
     tableBody.appendChild(createCallout({ tone: 'warn', title: '暂无数据', text: message }));
+    renderSplit(null, null);
     renderCallouts(lessons.body, [{ tone: 'warn', title: '尚未加载数据集', text: message }]);
   }
 
@@ -829,6 +1158,7 @@ export function createStage2(container, ctx = {}) {
       ];
     }
 
+    const splitMarker = res.extras?.split?.split_index ?? null;
     priceChart.setData({
       bars: dataset.bars,
       timeframe: dataset.timeframe,
@@ -836,12 +1166,14 @@ export function createStage2(container, ctx = {}) {
       overlays,
       bands,
       markers,
+      splitIndex: splitMarker,
     });
     priceCard.setLegend(legendItems);
 
     equityChart.setData({
       timeframe: dataset.timeframe,
       baseline: res.initial_capital,
+      splitIndex: splitMarker,
       series: [
         { name: stratName, data: res.equity, color: '#1C5D99', width: 2 },
         { name: '定投基准', data: dcaRes.equity, color: '#6E7781', width: 1.5, dashed: true },
@@ -855,6 +1187,7 @@ export function createStage2(container, ctx = {}) {
     ddChart.setData({
       data: res.drawdown,
       timeframe: dataset.timeframe,
+      splitIndex: splitMarker,
     });
 
     const diff = (a, b) => a - b;
@@ -949,6 +1282,7 @@ export function createStage2(container, ctx = {}) {
       }),
     );
 
+    renderSplit(res, request);
     renderCallouts(
       lessons.body,
       stage2Callouts({
@@ -961,7 +1295,7 @@ export function createStage2(container, ctx = {}) {
     );
   }
 
-  async function run() {
+  async function run({ countRun = true } = {}) {
     const id = ++runId;
     if (!dataset) {
       renderEmpty('当前周期没有可用数据集；请确认内置教学样本已加载。');
@@ -973,7 +1307,7 @@ export function createStage2(container, ctx = {}) {
     const req = {
       strategy: state.strategy,
       dataset_id: dataset.dataset_id || `${symbol}_${timeframe}`,
-      params: { ...state[state.strategy] },
+      params: { ...state[state.strategy], split_ratio: state.splitRatio },
       initial_capital: CAPITAL,
       fee_bps: state.fee_bps,
       slippage_bps: state.slippage_bps,
@@ -989,6 +1323,8 @@ export function createStage2(container, ctx = {}) {
     try {
       const [res, dcaRes] = await Promise.all([postSimulate(req), postSimulate(dcaReq)]);
       if (id !== runId) return;
+      recordSimRun(req.dataset_id, { countRun });
+      if (countRun) markStageMastery(2);
       renderResult(res, dcaRes, req);
     } catch (err) {
       if (id !== runId) return;
@@ -1019,7 +1355,13 @@ export function createStage2(container, ctx = {}) {
     const ds = await resolveDataset(timeframe);
     if (seq !== loadSeq) return;
     dataset = ds || null;
-    if (dataset) symbol = dataset.symbol || symbol;
+    if (dataset) {
+      symbol = dataset.symbol || symbol;
+      timeframe = dataset.timeframe || timeframe;
+      ensureSelectOption(symbolSel, symbol, symbol);
+      tfSeg.setValue(timeframe);
+      notifyActiveDataset(ctx, dataset);
+    }
     run();
   }
 
@@ -1028,13 +1370,15 @@ export function createStage2(container, ctx = {}) {
     if (dataset) {
       symbol = dataset.symbol || symbol;
       timeframe = dataset.timeframe || timeframe;
+      ensureSelectOption(symbolSel, symbol, symbol);
       tfSeg.setValue(timeframe);
+      notifyActiveDataset(ctx, dataset);
     }
     run();
   }
 
   buildStrategyParams();
-  run();
+  run({ countRun: false });
   return { setDataset, refresh: run };
 }
 
@@ -1206,6 +1550,7 @@ export function createStage3(container, ctx = {}) {
   datasetSelect.addEventListener('change', () => {
     const next = getDataset(datasetSelect.value);
     dataset = next || null;
+    notifyActiveDataset(ctx, dataset);
     run();
   });
   controls.body.appendChild(makeField('数据集（需含资金费）', datasetSelect, 's3-dataset'));
@@ -1543,7 +1888,7 @@ export function createStage3(container, ctx = {}) {
     );
   }
 
-  async function run() {
+  async function run({ countRun = true } = {}) {
     const id = ++runId;
     if (!dataset) {
       renderEmpty(
@@ -1566,6 +1911,8 @@ export function createStage3(container, ctx = {}) {
     try {
       const res = await postSimulate(request);
       if (id !== runId) return;
+      recordSimRun(dataset.dataset_id || request.dataset_id, { countRun });
+      if (countRun) markStageMastery(3);
       lastData = { res, request };
       renderResult(res, request);
     } catch (err) {
@@ -1585,10 +1932,11 @@ export function createStage3(container, ctx = {}) {
       }
       datasetSelect.value = dataset.dataset_id;
     }
+    notifyActiveDataset(ctx, dataset);
     run();
   }
 
-  run();
+  run({ countRun: false });
   return { setDataset, getData: () => lastData, refresh: run };
 }
 
@@ -1625,6 +1973,23 @@ export function createStage4(container, ctx = {}) {
   const logs = [];
   const logIndexByKey = new Map();
 
+  function riskKeyOf(risk) {
+    return `${risk.maxPosPct}|${risk.maxDdPct}|${risk.feeBps}|${risk.slipBps}`;
+  }
+
+  function riskSummaryText(risk = getProfile().risk) {
+    const maxExposure = (CAPITAL * risk.maxPosPct) / 100;
+    return `风险护栏已启用：单笔/累计模拟名义 ≤ 本金 ${fmtUsd(CAPITAL, 0)} 的 ${risk.maxPosPct}%（${fmtUsd(
+      maxExposure,
+      0,
+    )}）；最大回撤警戒线 ${risk.maxDdPct}%；默认手续费/滑点 ${risk.feeBps}/${risk.slipBps} bps。`;
+  }
+
+  function updatePaperCopy() {
+    const risk = getProfile().risk;
+    paperSub.textContent = `纸面模拟：参考当前数据集最新收盘价，按 ${risk.feeBps} bps 手续费与 ${risk.slipBps} bps 滑点估算；单笔/累计仓位上限本金 ${risk.maxPosPct}%、回撤警戒线 ${risk.maxDdPct}%。仅保存在浏览器内存。`;
+  }
+
   const grid = document.createElement('div');
   grid.className = 'stage-grid';
   const main = document.createElement('div');
@@ -1646,7 +2011,7 @@ export function createStage4(container, ctx = {}) {
   paperTitle.textContent = '模拟盘下单与持仓预览';
   const paperSub = document.createElement('p');
   paperSub.className = 'panel-sub';
-  paperSub.textContent = '纸面模拟：参考当前数据集最新收盘价，按 10 bps 手续费与 5 bps 滑点估算；仅保存在浏览器内存。';
+  paperSub.textContent = '纸面模拟：参考当前数据集最新收盘价，按档案风险阈值估算；仅保存在浏览器内存。';
   paperTitleWrap.append(paperTitle, paperSub);
   paperHead.appendChild(paperTitleWrap);
   const paperStatusWrap = document.createElement('div');
@@ -1666,6 +2031,7 @@ export function createStage4(container, ctx = {}) {
     ariaLabel: '模拟单方向',
     onChange: (v) => {
       state.side = v;
+      markStageMastery(4);
     },
   });
   sideSeg.el.id = 's4-side';
@@ -1710,7 +2076,7 @@ export function createStage4(container, ctx = {}) {
   guardrailTitle.textContent = '风险护栏日志';
   const guardrailSub = document.createElement('p');
   guardrailSub.className = 'panel-sub';
-  guardrailSub.textContent = '记录基准策略最大回撤检查与模拟下单仓位拦截结果。';
+  guardrailSub.textContent = '记录基准策略最大回撤检查（按档案警戒线）与模拟下单仓位拦截结果。';
   guardrailTitleWrap.append(guardrailTitle, guardrailSub);
   guardrailHead.appendChild(guardrailTitleWrap);
   const guardrailBody = document.createElement('div');
@@ -1797,8 +2163,10 @@ export function createStage4(container, ctx = {}) {
   datasetSelect.id = 's4-dataset';
   datasetSelect.className = 'select-input';
   datasetSelect.addEventListener('change', () => {
+    markStageMastery(4);
     selectedId = datasetSelect.value;
     currentDataset = getDataset(selectedId) || (ctx.initialDataset?.dataset_id === selectedId ? ctx.initialDataset : null);
+    notifyActiveDataset(ctx, currentDataset);
     updateTicketReference();
     renderPositions();
     updateDataSummary();
@@ -1942,6 +2310,17 @@ export function createStage4(container, ctx = {}) {
     renderGuardrailLog();
   }
 
+  function removeGuardrailKey(key) {
+    if (!key || !logIndexByKey.has(key)) return;
+    const idx = logIndexByKey.get(key);
+    logs.splice(idx, 1);
+    logIndexByKey.delete(key);
+    for (const [k, v] of logIndexByKey.entries()) {
+      if (v > idx) logIndexByKey.set(k, v - 1);
+    }
+    renderGuardrailLog();
+  }
+
   function renderGuardrailLog() {
     guardrailList.innerHTML = '';
     if (logs.length === 0) {
@@ -1949,6 +2328,7 @@ export function createStage4(container, ctx = {}) {
       li.className = 'log-empty';
       li.textContent = '暂无护栏记录';
       guardrailList.appendChild(li);
+      renderLessons();
       return;
     }
     for (const entry of logs) {
@@ -1967,6 +2347,7 @@ export function createStage4(container, ctx = {}) {
       li.append(time, badge, text);
       guardrailList.appendChild(li);
     }
+    renderLessons();
   }
 
   function baseAssetOf(symbol) {
@@ -2000,6 +2381,7 @@ export function createStage4(container, ctx = {}) {
       actionBtn.addEventListener('click', () => {
         state.positions = state.positions.filter((x) => x.id !== p.id);
         addGuardrail('info', `已移除模拟持仓 #${p.id}（${p.side === 'buy' ? '买入' : '卖出'} ${fmtNum(p.qty, 5)} ${asset}）。`);
+        checkExposureRisk();
         renderPositions();
       });
       rows.push({
@@ -2056,35 +2438,63 @@ export function createStage4(container, ctx = {}) {
     const ds = currentDataset;
     if (!ds || !Array.isArray(ds.bars) || ds.bars.length < 5) return;
     const seq = ++guardrailSeq;
+    const risk = getProfile().risk;
+    const threshold = risk.maxDdPct;
     const hasFunding = Array.isArray(ds.funding) && ds.funding.length > 0;
     const strategy = hasFunding ? 'funding_arb' : 'dual_ma';
     const params = hasFunding
       ? { perp_leverage: 2, funding_shift: 0, exit_at_end: true }
       : { fast: 20, slow: 50, cooldown_bars: 0 };
     const key = `baseline-${selectedId}`;
-    addGuardrail('info', `正在检查 ${ds.symbol || selectedId} 基准策略最大回撤…`, key);
+    addGuardrail(
+      'info',
+      `正在检查 ${ds.symbol || selectedId} 基准策略最大回撤（档案警戒线 ${threshold}%）…`,
+      key,
+    );
     try {
       const res = await postSimulate({
         strategy,
         dataset_id: ds.dataset_id || selectedId,
         params,
         initial_capital: CAPITAL,
-        fee_bps: DEFAULT_FEE,
-        slippage_bps: DEFAULT_SLIP,
+        fee_bps: risk.feeBps,
+        slippage_bps: risk.slipBps,
       });
       if (seq !== guardrailSeq) return;
       const dd = res.metrics.max_drawdown_pct;
-      const over = dd > 20;
+      const over = dd > threshold;
       addGuardrail(
         over ? 'danger' : 'up',
         `基准策略（${hasFunding ? `资金费率套利 ${params.perp_leverage}x` : `双均线 ${params.fast}/${params.slow}`}）最大回撤 ${dd.toFixed(2)}% ${
           over ? '超过' : '低于'
-        } 20% 警戒线 → ${over ? '建议降低仓位' : '护栏通过'}。`,
+        } ${threshold}% 警戒线 → ${over ? '建议降低仓位' : '护栏通过'}。`,
         key,
       );
     } catch (err) {
       if (seq !== guardrailSeq) return;
       addGuardrail('warn', `无法计算基准护栏：${err?.message || '未知错误'}`, key);
+    }
+  }
+
+  function checkExposureRisk() {
+    const risk = getProfile().risk;
+    const cap = (CAPITAL * risk.maxPosPct) / 100;
+    const openExposure = state.positions.reduce(
+      (sum, p) => sum + (Number(p.notional) || 0),
+      0,
+    );
+    const key = 'exposure-risk';
+    if (state.positions.length > 0 && openExposure > cap + 1e-9) {
+      addGuardrail(
+        'danger',
+        `存量模拟持仓累计名义 ${fmtUsd(openExposure)} 超过当前仓位上限 ${fmtUsd(
+          cap,
+          0,
+        )}（本金 ${risk.maxPosPct}%），请减仓或移除持仓。`,
+        key,
+      );
+    } else {
+      removeGuardrailKey(key);
     }
   }
 
@@ -2094,6 +2504,7 @@ export function createStage4(container, ctx = {}) {
       showToast('暂无数据集，无法估算模拟成交价', 'danger');
       return;
     }
+    markStageMastery(4);
     const notional = Number(notionalInput.value);
     if (!Number.isFinite(notional) || notional <= 0) {
       showToast('请输入大于 0 的名义金额', 'warn');
@@ -2103,7 +2514,8 @@ export function createStage4(container, ctx = {}) {
     const symbol = ds.symbol || selectedId;
     const baseAsset = baseAssetOf(symbol);
     const datasetId = ds.dataset_id || selectedId;
-    const maxExposure = CAPITAL * 0.3;
+    const risk = getProfile().risk;
+    const maxExposure = (CAPITAL * risk.maxPosPct) / 100;
     const openExposure = state.positions.reduce((sum, p) => sum + (Number(p.notional) || 0), 0);
     const totalExposure = openExposure + notional;
     if (notional > maxExposure || totalExposure > maxExposure) {
@@ -2113,13 +2525,16 @@ export function createStage4(container, ctx = {}) {
           : `现有敞口 ${fmtUsd(openExposure)} + 新单 ${fmtUsd(notional)} = ${fmtUsd(totalExposure)}`;
       addGuardrail(
         'danger',
-        `仓位拦截：${detail} 超过本金 ${fmtUsd(CAPITAL, 0)} 的 30% 上限（${fmtUsd(maxExposure, 0)}），模拟单被拒绝。`,
+        `仓位拦截：${detail} 超过本金 ${fmtUsd(CAPITAL, 0)} 的 ${risk.maxPosPct}% 单笔/累计仓位上限（${fmtUsd(
+          maxExposure,
+          0,
+        )}），模拟单被拒绝。`,
       );
       showToast(`仓位拦截：单笔与累计名义合计不得超过 ${fmtUsd(maxExposure, 0)}`, 'danger');
       return;
     }
-    const feeRate = DEFAULT_FEE / 10000;
-    const slip = DEFAULT_SLIP / 10000;
+    const feeRate = risk.feeBps / 10000;
+    const slip = risk.slipBps / 10000;
     const fill = state.side === 'buy' ? close * (1 + slip) : close * (1 - slip);
     const qty = notional / fill;
     const fee = notional * feeRate;
@@ -2137,8 +2552,9 @@ export function createStage4(container, ctx = {}) {
     state.positions.push(pos);
     addGuardrail(
       'up',
-      `模拟单通过：${state.side === 'buy' ? '买入' : '卖出'} ${fmtUsd(notional)} @ ${fmtUsd(fill)}，数量 ${fmtNum(qty, 5)} ${baseAsset}（${symbol}），手续费 ${fmtUsd(fee)}；当前累计敞口 ${fmtUsd(totalExposure)}，未超过 30% 仓位上限。`,
+      `模拟单通过：${state.side === 'buy' ? '买入' : '卖出'} ${fmtUsd(notional)} @ ${fmtUsd(fill)}，数量 ${fmtNum(qty, 5)} ${baseAsset}（${symbol}），手续费 ${fmtUsd(fee)}（${risk.feeBps} bps + ${risk.slipBps} bps 滑点）；当前累计敞口 ${fmtUsd(totalExposure)}，未超过 ${risk.maxPosPct}% 仓位上限。`,
     );
+    checkExposureRisk();
     renderPositions();
     showToast('模拟单已记录到本地持仓账本', 'up');
   }
@@ -2159,9 +2575,18 @@ export function createStage4(container, ctx = {}) {
   }
 
   function renderLessons() {
+    const profile = getProfile();
     renderCallouts(
       controlsLessons.body,
-      stage4Callouts({ mode: getMode(), paperStatus: state.paperStatus }),
+      stage4Callouts({
+        mode: getMode(),
+        paperStatus: state.paperStatus,
+        risk: profile.risk,
+        profileName: profile.name,
+        positions: state.positions,
+        guardrails: logs,
+        capital: CAPITAL,
+      }),
     );
   }
 
@@ -2176,6 +2601,7 @@ export function createStage4(container, ctx = {}) {
     try {
       const data = await postFetch({ symbol, timeframe, source, limit });
       const barCount = data.bars ?? data.dataset?.bars?.length ?? 0;
+      markStageMastery(4);
       showToast(`已获取 ${data.symbol || symbol} ${data.timeframe || timeframe} · ${barCount} 根`, 'up');
       const summary = {
         dataset_id: data.dataset_id,
@@ -2192,6 +2618,7 @@ export function createStage4(container, ctx = {}) {
       else datasetList.push(summary);
       selectedId = summary.dataset_id;
       currentDataset = getDataset(summary.dataset_id) || data.dataset || null;
+      notifyActiveDataset(ctx, currentDataset);
       rebuildDatasetSelect();
       updateDataSummary();
       updateTicketReference();
@@ -2222,14 +2649,29 @@ export function createStage4(container, ctx = {}) {
   updateFetchAvailability();
   updateTicketReference();
   updateDataSummary();
-  addGuardrail(
-    'info',
-    `风险护栏已启用：单笔模拟名义 ≤ 本金 ${fmtUsd(CAPITAL, 0)} 的 30%（${fmtUsd(CAPITAL * 0.3, 0)}）；最大回撤警戒线 20%。`,
-  );
+  updatePaperCopy();
+  addGuardrail('info', riskSummaryText(), 'risk-summary');
   renderPaperStatus();
   renderPositions();
   renderLessons();
   refreshGuardrails();
+
+  let lastRiskKey = riskKeyOf(getProfile().risk);
+  let lastProfileName = getProfile().name;
+  const unsubProfile = subscribeProfile((profile) => {
+    const nameChanged = profile.name !== lastProfileName;
+    const nextKey = riskKeyOf(profile.risk);
+    if (nameChanged) {
+      lastProfileName = profile.name;
+      renderLessons();
+    }
+    if (nextKey === lastRiskKey) return;
+    lastRiskKey = nextKey;
+    updatePaperCopy();
+    addGuardrail('info', riskSummaryText(profile.risk), 'risk-summary');
+    checkExposureRisk();
+    refreshGuardrails();
+  });
 
   getPaperStatus()
     .then((ps) => {
@@ -2251,6 +2693,9 @@ export function createStage4(container, ctx = {}) {
 
   return {
     getState: () => state,
-    destroy: () => unsubMode?.(),
+    destroy: () => {
+      unsubMode?.();
+      unsubProfile?.();
+    },
   };
 }

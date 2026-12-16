@@ -33,6 +33,17 @@ target/
 *.msi
 *.exe
 
+# LaTeX build intermediates (compiled PDFs in Docs/ are tracked)
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+*.bbl
+*.blg
+
 # Local scratch
 *.log
 tmp/

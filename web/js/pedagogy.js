@@ -235,8 +235,71 @@ export function stage3Callouts({ result, config, stressOn }) {
   return out.slice(0, 3);
 }
 
-export function stage4Callouts({ mode, paperStatus }) {
-  return [
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function stage4Callouts({
+  mode,
+  paperStatus,
+  risk = null,
+  positions = [],
+  guardrails = [],
+  capital = 10000,
+  profileName = 'Toutais',
+} = {}) {
+  const r =
+    risk && typeof risk === 'object'
+      ? {
+          maxPosPct: Number.isFinite(risk.maxPosPct) ? risk.maxPosPct : 25,
+          maxDdPct: Number.isFinite(risk.maxDdPct) ? risk.maxDdPct : 15,
+          feeBps: Number.isFinite(risk.feeBps) ? risk.feeBps : 10,
+          slipBps: Number.isFinite(risk.slipBps) ? risk.slipBps : 5,
+        }
+      : { maxPosPct: 25, maxDdPct: 15, feeBps: 10, slipBps: 5 };
+  const baseCapital = Number.isFinite(capital) && capital > 0 ? capital : 10000;
+  const safeProfileName =
+    escapeHtml(String(profileName ?? '').trim().slice(0, 24)) || 'Toutais';
+  const maxExposure = (baseCapital * r.maxPosPct) / 100;
+  const openPositions = Array.isArray(positions) ? positions : [];
+  const logs = Array.isArray(guardrails) ? guardrails : [];
+  const openNotional = openPositions.reduce(
+    (sum, item) => sum + (Number(item?.notional) || 0),
+    0,
+  );
+  const intercepts = logs.filter((entry) => entry && entry.tone === 'danger').length;
+  const warnings = logs.filter((entry) => entry && entry.tone === 'warn').length;
+  const overLimit = openPositions.length > 0 && openNotional > maxExposure + 1e-9;
+  const usagePct = maxExposure > 0 ? (openNotional / maxExposure) * 100 : 0;
+
+  let riskTone = 'info';
+  if (overLimit) riskTone = 'danger';
+  else if (warnings > 0 || intercepts > 0) riskTone = 'warn';
+
+  let positionSentence;
+  if (openPositions.length === 0) {
+    positionSentence = `当前无模拟持仓；单笔/累计名义上限为 ${usd(maxExposure)}（本金 ${usd(baseCapital)} 的 ${r.maxPosPct}%），回撤警戒线 ${r.maxDdPct}%，默认成本 ${r.feeBps}/${r.slipBps} bps。`;
+  } else {
+    positionSentence = `当前 ${openPositions.length} 笔模拟持仓，累计名义 ${usd(openNotional)}，占仓位上限 ${usagePct.toFixed(0)}%（上限 ${usd(maxExposure)}，本金 ${r.maxPosPct}%）；回撤警戒线 ${r.maxDdPct}%，默认成本 ${r.feeBps}/${r.slipBps} bps。`;
+  }
+  const guardrailSentence =
+    logs.length === 0
+      ? '护栏日志尚未记录事件。'
+      : `护栏日志共 ${logs.length} 条记录，其中拦截 ${intercepts} 次、警告 ${warnings} 次。`;
+  const lastDanger = [...logs].reverse().find((entry) => entry && entry.tone === 'danger');
+  const dangerSentence = lastDanger
+    ? ` 最近一次拦截：${escapeHtml(String(lastDanger.text || '').slice(0, 90))}。`
+    : '';
+
+  const callouts = [
+    {
+      tone: riskTone,
+      title: overLimit ? '仓位已超过档案上限' : '当前执行风险与仓位护栏',
+      html: `${positionSentence} ${guardrailSentence}${dangerSentence} 以上阈值来自 ${safeProfileName} 量化档案的风险纪律设置，改动会即时作用于模拟下单与基准回撤检查。`,
+    },
     {
       tone: 'info',
       title: '桌面端与服务器如何分工',
@@ -251,4 +314,5 @@ export function stage4Callouts({ mode, paperStatus }) {
           : '当前页面通过内置教学样本计算，所有回测与图表都在浏览器本地完成；“获取最新数据”需要启动本地引擎（例如 uv run python -m engine.server）后才会启用。',
     },
   ];
+  return callouts;
 }

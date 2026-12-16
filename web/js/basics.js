@@ -2,6 +2,7 @@
 // ① K-line anatomy, ② order-book spread, ③ Maker/Taker fees, ④ slippage.
 
 import { fmtUsd, fmtBps, fmtNum, createSliderRow, createTable } from './ui.js';
+import { recordBasicsVisit } from './profile.js';
 
 function labShell(index, title, intro) {
   const section = document.createElement('section');
@@ -110,8 +111,12 @@ function buildCandleLab() {
       <span class="mc-wick ${up ? 'up' : 'down'}" style="top:${wickTop}%;height:${wickHeight}%"></span>
       <span class="mc-body ${up ? 'up' : 'down'}" style="top:${bodyTop}%;height:${bodyHeight}%"></span>
     `;
+    btn.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
     const activate = () => {
-      buttons.forEach((b) => b.classList.remove('is-active'));
+      buttons.forEach((b) => {
+        b.classList.remove('is-active');
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
       btn.classList.add('is-active');
       renderReadout(c, idx);
     };
@@ -427,6 +432,24 @@ function buildSlippageLab() {
   return section;
 }
 
+function setBackgroundInert(active) {
+  if (typeof document === 'undefined') return;
+  const landmarks = document.querySelectorAll(
+    '.app-header, .stepper, #stage-body, .app-footer',
+  );
+  for (const el of landmarks) {
+    if (active) {
+      el.setAttribute('inert', '');
+      el.inert = true;
+      el.setAttribute('aria-hidden', 'true');
+    } else {
+      el.removeAttribute('inert');
+      el.inert = false;
+      el.removeAttribute('aria-hidden');
+    }
+  }
+}
+
 export function initBasics({ openButton = null } = {}) {
   const root = document.getElementById('basics-root') || document.body;
   const backdrop = document.createElement('div');
@@ -493,6 +516,8 @@ export function initBasics({ openButton = null } = {}) {
     drawer.classList.add('is-open');
     drawer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('drawer-open');
+    setBackgroundInert(true);
+    recordBasicsVisit();
     if (openButton) openButton.setAttribute('aria-expanded', 'true');
     setTimeout(() => {
       const first = drawer.querySelector('.drawer-close');
@@ -507,6 +532,7 @@ export function initBasics({ openButton = null } = {}) {
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('drawer-open');
+    setBackgroundInert(false);
     if (openButton) openButton.setAttribute('aria-expanded', 'false');
     setTimeout(() => {
       if (!isOpen) backdrop.hidden = true;

@@ -1,47 +1,50 @@
-# 后续步骤（NEXT STEP）
+# 后续步骤（NEXT STEP · 第二迭代收尾）
 
-按优先级排列，供下一轮会话直接接手。
+按优先级排列，供下一轮会话直接接手。第二迭代已完成：实时抓取实测、永久一致性脚本 `scripts/check_parity.sh`、样本内/外切分（引擎 + 网页）、总览工作台 + SVG 标识 + `Toutais` 量化档案 + 导览、交易回放剧场、T03 遗留 P2 收口、图文 LaTeX 讲义与编译 PDF + 配套 GIF。
 
-## P0 — 交付给真实学习者前的收尾
+## P0 — 桌面端与云端落地
 
-1. **在 `Toutais-Mac` 上实测真实公开行情抓取**：本次仅验证了 `source=fixture` 路径，需在本地网络/代理下运行
-   `uv run python -m engine.data_fetcher --symbol BTCUSDT --timeframe 1h --limit 500 --source binance`
-   与 `--source okx`，确认代理继承、限流重试、缺口报告与 `data/cache/` 落盘；若某交易所被地区限制，在
-   `Docs/CONTRACT.md` §8 与 `README.md` 注明推荐数据源。
-2. **将 JS ↔ Python 一致性校验固化为仓库脚本**：当前 16 组配置 + 3 个边界用例 + 11 项校验用例的比对脚本
-   位于临时目录（`/tmp/qa_parity.*`、`/tmp/qa_edge_*`），建议整理为 `tests/parity/` 下的 Node + Python
-   双跑脚本（或 `scripts/check_parity.sh`），在 CI 或提交前运行，防止后续单边修改公式。
+1. **Tauri 2 打包（Phase 1 桌面端）**：在 `Toutais-Mac` 初始化 Tauri 2 工程，`frontendDist` 指向 `web/`；
+   在 `web/js/bridge.js` 的 `invokeTauri()` 中接入 Rust 命令，保持与 HTTP 相同的路径/JSON 信封
+   （`simulate`、`datasets`、`dataset`、`fetch`、`paper_status`、`save_cache`）。图标可由 `web/assets/favicon.svg`
+   与内联 `brand-logo` 导出。macOS `.app` 在 `Toutais-Mac` 构建，Windows/Linux 安装包在 `Toutais-PC` 构建；
+   **不要在 `Toutais-Linux` 上编译 Rust**。
+2. **Phase 2 模拟盘守护进程（`Toutais-Linux`）**：按 `Ali_Linux` 契约复制 `stacks/_template/` 为
+   `stacks/quantatelier/`，只跑轻量纸面交易循环并输出与 `GET /api/paper/status` 同结构的 JSON
+   （`phase`、`running`、`host`、`last_heartbeat`、`positions`、`equity`）；遵守 2 vCPU / 2 GiB 与
+   「不在服务器编译/重计算」护栏。阶段 4 的 `paperStatus.positions` 渲染路径已就绪，可直接对接。
 
-## P1 — 阶段 4 与桌面端
+## P1 — 数据与一致性加固
 
-3. **Tauri 2 打包（Phase 1 桌面端）**：在 `Toutais-Mac` 初始化 Tauri 2 工程，将 `web/` 作为 `frontendDist`；
-   在 `web/js/bridge.js` 的 `invokeTauri()` 中接入 Rust 命令（替代 `fetch('/api/...')` 的路径保持一致：
-   `simulate`、`datasets`、`dataset`、`fetch`、`paper_status`、`save_cache`）。macOS `.app` 在 `Toutais-Mac`
-   构建，Windows/Linux 安装包在 `Toutais-PC` 构建；**不要在 `Toutais-Linux` 上编译 Rust**。
-4. **Phase 2 模拟盘守护进程（`Toutais-Linux`）**：按 `Ali_Linux` 契约创建独立 stack
-   （复制 `stacks/_template/` → `stacks/quantatelier/`），仅提供轻量 Python 标准库/精简依赖的纸面交易循环，
-   定期写入 `GET /api/paper/status` 的同一 JSON 结构（`phase`、`running`、`host`、`last_heartbeat`、
-   `positions`、`equity`）；遵守 2 vCPU / 2 GiB 与「不在服务器编译」护栏。
-5. **真实资金费率数据字段对齐**：若后续 `/api/fetch` 抓取真实永续基差，需要在 `engine/data_fetcher.py`
-   补充 `basis_bps` 采集（如标记价格或买一/卖一中价之差），并保持 `basis_bps: null` 时按 0 处理的兼容性。
+3. **实时抓取数据集命名空间化**：当前 `/api/fetch` 对同名交易对/周期（如 `BTCUSDT_1h`）会写入
+   `data/cache/BTCUSDT_1h.json`，但 `list_datasets()` 与 `load_dataset()` 优先内置样本（`Docs/CONTRACT.md` §10.1）。
+   建议为实时抓取生成独立 `dataset_id`（如 `BTCUSDT_1h_live` 或带日期后缀）或在 `/api/fetch` 中加
+   `override` 选项，并在阶段 4 数据摘要里标注数据来源与抓取时间。
+4. **真实永续基差采集**：`data_fetcher.py` 目前对实时数据集写入 `basis_bps: null`（按 0 处理）；若要让阶段 3
+   使用真实交易所基差，可在 `/api/fetch` 流程中补充「标记价格/永续中间价 − 现货中间价」采集并写入
+   `basis_bps`，同时补充对应 pytest 与 parity 用例。
+5. **一致性脚本扩展**：`scripts/check_parity.sh` 的用例清单硬编码在 heredoc 中；若新增策略参数或新时间周期，
+   请同步加入 main/OOS 用例。可增加 `--quick` 模式仅跑 main+validation（本地秒级反馈）。
+6. **CI 化**：在 `Toutais-PC` 或 GitHub Actions 中顺序执行
+   `uv run pytest -v`、`bash scripts/check_parity.sh`（Windows 用 Git Bash/WSL）、`node --check web/**/*.js`。
 
-## P2 — 教学体验与界面打磨（来自 T03 审计的剩余项）
+## P2 — 教学内容与界面打磨
 
-6. **阶段 1 / 阶段 2 增加标的与周期下拉选择器**：当前阶段 1 固定初始数据集、阶段 2 仅有周期切换，
-   限制了教材 §7 的多标的对比练习；复用 `ctx.datasets` 即可低成本补齐。
-7. **基础概念抽屉的无障碍背景处理**：打开抽屉时给 header/nav/main/footer 加 `inert`（或 `aria-hidden`）
-   并给蜡烛按钮补 `aria-pressed`；当前仅实现了焦点管理与 Esc 关闭。
-8. **图表触屏支持与首尾柱内缩**：为 `charts.js` 基类增加 `pointerdown/pointermove/pointerup` 以支持移动端
-   十字线；首尾 K 线与资金费柱按 `barW/2` 内缩避免溢出坐标轴；`BasisChart` Y 轴刻度补充 `bps` 单位。
-9. **`app.js` 启动错误兜底与页脚同步**：模块延迟执行分支的 `bootstrap().catch(() => {})` 目前静默吞错，
-   建议复用错误提示；切换数据集时同步更新 `#footer-data` 的「当前数据集」。
-10. **阶段 4 的「为什么」提示补充执行风险维度**：将纸面持仓、护栏拦截记录与滑点/手续费的真实影响联动成
-    动态提示（当前阶段 4 的提示偏重桌面端/服务器分工说明）。
+7. **小屏与响应式回归**：用无头 Chrome 在 390×844（手机）与 820×1180（平板）两种视口下逐页截图复查
+   总览剧场控制条、档案抽屉、导览切口与阶段 2 IS/OOS 卡片。
+8. **剧场细节增强**：可选的成交点回看"上一笔"按钮、`funding_arb` 预设的逐 8 小时资金费入账动画、
+   回放结束后的收益 vs 定投基准小结卡（数据已在 `state.result.metrics` 中）。
+9. **档案与风控联动加深**：阶段 4 模拟下单目前只拦截单笔与累计敞口（25% 上限读取自档案）；可进一步在
+   总览 KPI 给出「距风控阈值余量」提示，并在回放剧场超过回撤警戒线时于 HUD 触发色标。
+10. **讲义印刷版与电子版分离**：`Docs/tex/量化交易入门.tex` 已内嵌 6 张矢量插图；后续可在书末加入
+    `\appendix` 术语速查卡（A4 单页可裁剪），并考虑把 GIF 首帧导出为 PDF 静态缩略图以便纸质读者。
+11. **其余 T05 未返回项**：`agy` T05 在 180 s 超时被截断，末尾可能尚有少量 P2 未返回；下一次运行前可
+    将 `--exec-timeout` 提高或拆分评审文件范围为两批。
 
 ## 可选 — 引擎能力扩展
 
-11. **参数扫描工具**：`engine/` 增加 `sweep.py`，在 `Toutais-PC` 上做多标的 × 参数的批量回测（注意不要放到
-    `Toutais-Linux`），输出过拟合警示（样本内外收益差）。
-12. **样本外切分**：为 `dual_ma` / `bollinger` 增加 `train/test` 区间参数，配合教材「参数过拟合」一节。
-13. **额外数据格式**：若需要，可为 `engine/data_fetcher.py` 增加 Parquet 缓存（需引入 `pyarrow`，记得同步
-    `pyproject.toml`、`uv.lock` 与 `Docs/CONTRACT.md` §10）。
+12. **参数扫描与过拟合热力图**：在 `Toutais-PC` 上做多标的 × `(fast, slow)` 的样本内/外收益差热力图
+    （输出到 `Docs/tex/assets/` 或临时目录），配合第 5.4 节「参数过拟合」讲解。
+13. **Walk-forward 分析**：在现有 `split_ratio` 之上增加滚动窗口（rolling in-sample / out-of-sample）指标。
+14. **Parquet 缓存**：如需更大历史数据量，可为 `engine/data_fetcher.py` 增加 Parquet 缓存（需引入
+    `pyarrow`，记得同步 `pyproject.toml`、`uv.lock` 与 `Docs/CONTRACT.md` §10）。

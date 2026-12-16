@@ -213,6 +213,29 @@ function drawPlotFrame(ctx, plot) {
   ctx.restore();
 }
 
+function drawVerticalMarker(ctx, plot, x, label = 'IS | OOS') {
+  if (!Number.isFinite(x)) return;
+  const px = clamp(x, plot.x + 2, plot.x + plot.w - 2);
+  ctx.save();
+  ctx.strokeStyle = COLORS.accent;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(Math.round(px) + 0.5, plot.y);
+  ctx.lineTo(Math.round(px) + 0.5, plot.y + plot.h);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = FONT_MONO;
+  ctx.fillStyle = COLORS.accent;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  const tw = ctx.measureText(label).width;
+  let tx = px + 4;
+  if (tx + tw > plot.x + plot.w - 2) tx = px - tw - 4;
+  ctx.fillText(label, clamp(tx, plot.x + 2, plot.x + plot.w - tw - 2), plot.y + 3);
+  ctx.restore();
+}
+
 function swatchHtml(color, dashed = false) {
   if (dashed) {
     return `<span class="tt-swatch" style="background:none;border-top:2px dashed ${color};height:0"></span>`;
@@ -273,8 +296,30 @@ class BaseChart {
 
     this._onMove = this.handleMove.bind(this);
     this._onLeave = this.handleLeave.bind(this);
+    this._onMouseLeave = (e) => {
+      if (this._touchPinned) return;
+      this.handleLeave(e);
+    };
+    this._onPointerDown = this.handlePointerDown.bind(this);
+    this._onPointerMove = this.handlePointerMove.bind(this);
+    this._onPointerUp = this.handlePointerUp.bind(this);
+    this._onDocPointerDown = (e) => {
+      if (!this._touchPinned) return;
+      if (e.target === this.canvas || this.canvas.contains(e.target)) return;
+      this._touchPinned = false;
+      this.handleLeave();
+    };
+    this._pointerActive = false;
+    this._touchPinned = false;
     canvas.addEventListener('mousemove', this._onMove);
-    canvas.addEventListener('mouseleave', this._onLeave);
+    canvas.addEventListener('mouseleave', this._onMouseLeave);
+    canvas.addEventListener('pointerdown', this._onPointerDown);
+    canvas.addEventListener('pointermove', this._onPointerMove);
+    canvas.addEventListener('pointerup', this._onPointerUp);
+    canvas.addEventListener('pointercancel', this._onPointerUp);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('pointerdown', this._onDocPointerDown, true);
+    }
 
     this._onResize = () => this.scheduleDraw();
     if (typeof ResizeObserver !== 'undefined') {
@@ -287,6 +332,7 @@ class BaseChart {
   setData(data) {
     this.data = data || null;
     this.hoverIndex = -1;
+    this._touchPinned = false;
     if (this.tooltip) this.tooltip.hidden = true;
     this.draw();
   }
@@ -403,6 +449,48 @@ class BaseChart {
     this.tooltip.style.top = `${Math.round(top)}px`;
   }
 
+  handlePointerDown(e) {
+    if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
+    this._pointerActive = true;
+    try {
+      if (typeof this.canvas.setPointerCapture === 'function' && e.pointerId !== undefined) {
+        this.canvas.setPointerCapture(e.pointerId);
+      }
+    } catch {
+      /* pointer capture can fail on detached canvases */
+    }
+    this.handleMove(e);
+  }
+
+  handlePointerMove(e) {
+    if (e.pointerType === 'mouse') return;
+    if (e.pointerType === 'touch' && !this._pointerActive) return;
+    this.handleMove(e);
+  }
+
+  handlePointerUp(e) {
+    if (e.pointerType === 'mouse') {
+      this._pointerActive = false;
+      return;
+    }
+    this._pointerActive = false;
+    try {
+      if (typeof this.canvas.releasePointerCapture === 'function' && e.pointerId !== undefined) {
+        this.canvas.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      /* ignore capture release errors */
+    }
+    if (e.type === 'pointercancel') {
+      this._touchPinned = false;
+      this.handleLeave();
+      return;
+    }
+    // Touch/pen: keep the snapped crosshair and tooltip until an outside tap
+    // or pointercancel; only mouseleave clears the mouse crosshair.
+    this._touchPinned = true;
+  }
+
   handleMove(e) {
     if (!this.plot || !this.times.length) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -450,7 +538,14 @@ class BaseChart {
   destroy() {
     this._destroyed = true;
     this.canvas.removeEventListener('mousemove', this._onMove);
-    this.canvas.removeEventListener('mouseleave', this._onLeave);
+    this.canvas.removeEventListener('mouseleave', this._onMouseLeave);
+    this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.canvas.removeEventListener('pointermove', this._onPointerMove);
+    this.canvas.removeEventListener('pointerup', this._onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this._onPointerUp);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerdown', this._onDocPointerDown, true);
+    }
     window.removeEventListener('resize', this._onResize);
     if (this._observer) this._observer.disconnect();
     if (this.tooltip) this.tooltip.remove();
@@ -467,6 +562,17 @@ class PriceChart extends BaseChart {
 
   getTimes(data) {
     return data.bars.map((b) => b[0]);
+  }
+
+  xForIndex(idx) {
+    const plot = this.plot;
+    if (!plot) return 0;
+    const n = this.times.length;
+    if (n <= 1) return plot.x + plot.w / 2;
+    const barW = plot.w / Math.max(1, n);
+    const x0 = plot.x + barW / 2;
+    const x1 = plot.x + plot.w - barW / 2;
+    return x0 + (idx / (n - 1)) * (x1 - x0);
   }
 
   drawChart(ctx, cssW, cssH, plot, data) {
@@ -527,13 +633,13 @@ class PriceChart extends BaseChart {
           if (segEnd > segStart) {
             ctx.beginPath();
             for (let j = segStart; j <= segEnd; j += 1) {
-              const x = plot.x + (n > 1 ? (j / (n - 1)) * plot.w : plot.w / 2);
+              const x = this.xForIndex(j);
               const y = yFor(band.upper[j]);
               if (j === segStart) ctx.moveTo(x, y);
               else ctx.lineTo(x, y);
             }
             for (let j = segEnd; j >= segStart; j -= 1) {
-              const x = plot.x + (n > 1 ? (j / (n - 1)) * plot.w : plot.w / 2);
+              const x = this.xForIndex(j);
               ctx.lineTo(x, yFor(band.lower[j]));
             }
             ctx.closePath();
@@ -554,7 +660,7 @@ class PriceChart extends BaseChart {
       ctx.save();
       for (let i = 0; i < n; i += 1) {
         const [, o, h, l, c] = bars[i];
-        const x = plot.x + (n > 1 ? (i / (n - 1)) * plot.w : plot.w / 2);
+        const x = this.xForIndex(i);
         const up = c >= o;
         const color = up ? COLORS.up : COLORS.down;
         const yH = yFor(h);
@@ -592,7 +698,7 @@ class PriceChart extends BaseChart {
     for (const m of markers) {
       if (!Number.isFinite(m.index) || m.index < 0 || m.index >= n) continue;
       if (!Number.isFinite(m.price)) continue;
-      const x = plot.x + (n > 1 ? (m.index / (n - 1)) * plot.w : plot.w / 2);
+      const x = this.xForIndex(m.index);
       const y = yFor(m.price);
       const type = m.type || 'buy';
       if (type === 'sell') {
@@ -624,6 +730,12 @@ class PriceChart extends BaseChart {
       }
     }
     ctx.restore();
+
+    if (Number.isFinite(data.splitIndex) && data.splitIndex > 0 && data.splitIndex < n) {
+      const splitX =
+        (this.xForIndex(data.splitIndex - 1) + this.xForIndex(data.splitIndex)) / 2;
+      drawVerticalMarker(ctx, plot, splitX, 'IS | OOS');
+    }
   }
 
   drawLineSeries(ctx, plot, values, color, width, dash) {
@@ -642,7 +754,7 @@ class PriceChart extends BaseChart {
         started = false;
         continue;
       }
-      const x = plot.x + (n > 1 ? (i / (n - 1)) * plot.w : plot.w / 2);
+      const x = this.xForIndex(i);
       const y = plot.y + plot.h - ((v - this._scale.min) / (this._scale.max - this._scale.min)) * plot.h;
       if (!started) {
         ctx.moveTo(x, y);
@@ -766,6 +878,10 @@ class EquityChart extends BaseChart {
       ctx.stroke();
       ctx.restore();
     }
+
+    if (Number.isFinite(data.splitIndex) && data.splitIndex > 0 && data.splitIndex < n) {
+      drawVerticalMarker(ctx, plot, this.xForIndex(data.splitIndex), 'IS | OOS');
+    }
   }
 
   getTooltip(idx) {
@@ -866,6 +982,12 @@ class DrawdownChart extends BaseChart {
     }
     ctx.stroke();
     ctx.restore();
+
+    if (Number.isFinite(data.splitIndex) && data.splitIndex > 0 && data.splitIndex < n) {
+      const sx =
+        n > 1 ? plot.x + ((data.splitIndex - 0.5) / (n - 1)) * plot.w : plot.x + plot.w / 2;
+      drawVerticalMarker(ctx, plot, sx, 'IS | OOS');
+    }
   }
 
   getTooltip(idx) {
@@ -889,6 +1011,13 @@ class FundingChart extends BaseChart {
 
   getTimes(data) {
     return data.points.map((p) => p[0]);
+  }
+
+  xForIndex(idx) {
+    const plot = this.plot;
+    if (!plot) return 0;
+    const slot = plot.w / Math.max(1, this.times.length);
+    return plot.x + (idx + 0.5) * slot;
   }
 
   drawChart(ctx, cssW, cssH, plot, data) {
@@ -925,7 +1054,7 @@ class FundingChart extends BaseChart {
     const barW = Math.max(1, Math.min(14, slot * 0.72));
     for (let i = 0; i < n; i += 1) {
       const v = values[i];
-      const x = plot.x + (n > 1 ? (i / (n - 1)) * plot.w : plot.w / 2);
+      const x = plot.x + (i + 0.5) * slot;
       const y = yFor(v);
       const top = Math.min(y, yZero);
       const h = Math.max(1, Math.abs(y - yZero));
@@ -976,7 +1105,7 @@ class BasisChart extends BaseChart {
     const scale = niceScale(minVal - span * 0.08, maxVal + span * 0.08, 5);
     const yFor = (v) => plot.y + plot.h - ((v - scale.min) / (scale.max - scale.min)) * plot.h;
 
-    drawGridAndAxes(ctx, plot, scale, (v) => v.toFixed(1));
+    drawGridAndAxes(ctx, plot, scale, (v) => `${v.toFixed(1)} bps`);
     drawXAxis(ctx, plot, this.times, timeframe);
     drawPlotFrame(ctx, plot);
 
