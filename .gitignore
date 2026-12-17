@@ -38,11 +38,22 @@ target/
 *.fdb_latexmk
 *.fls
 *.out
+*.synctex
 *.synctex.gz
+*.synctex(busy)
 *.toc
 *.xdv
 *.bbl
 *.blg
+
+# Docs/tex: only keep editable sources, the figure generator, and tracked assets.
+# Everything else generated in this directory is a local build intermediate.
+Docs/tex/*
+!Docs/tex/*.tex
+!Docs/tex/*.cls
+!Docs/tex/*.sty
+!Docs/tex/generate_figures.py
+!Docs/tex/assets/
 
 # Local scratch
 *.log
