@@ -2,6 +2,13 @@
 // Storage keys: qa.profile.v1, qa.telemetry.v1, qa.tour.v1 (all JSON, guarded).
 
 import { fmtUsd, fmtBps, createBadge, showToast } from './ui.js';
+import {
+  DEFAULT_CAPITAL,
+  normalizeCapital,
+  computeCapitalAllocation,
+  createCapitalDonut,
+} from './capital.js';
+import { getMarginLocked, subscribePaper } from './paper.js';
 
 export const PROFILE_KEY = 'qa.profile.v1';
 export const TELEMETRY_KEY = 'qa.telemetry.v1';
@@ -57,6 +64,7 @@ const DEFAULT_PROFILE = {
   avatarColor: AVATAR_COLORS[0],
   mastery: { basics: false, s1: false, s2: false, s3: false, s4: false },
   risk: { maxPosPct: 25, maxDdPct: 15, feeBps: 10, slipBps: 5 },
+  capital: { ...DEFAULT_CAPITAL },
 };
 
 const DEFAULT_TELEMETRY = {
@@ -111,6 +119,7 @@ function normalizeProfile(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const masterSrc = src.mastery && typeof src.mastery === 'object' ? src.mastery : {};
   const riskSrc = src.risk && typeof src.risk === 'object' ? src.risk : {};
+  const capitalSrc = src.capital && typeof src.capital === 'object' ? src.capital : {};
   const color =
     typeof src.avatarColor === 'string' && AVATAR_COLORS.includes(src.avatarColor)
       ? src.avatarColor
@@ -131,6 +140,7 @@ function normalizeProfile(raw) {
       feeBps: clampNumber(riskSrc.feeBps, 0, 100, DEFAULT_PROFILE.risk.feeBps),
       slipBps: clampNumber(riskSrc.slipBps, 0, 100, DEFAULT_PROFILE.risk.slipBps),
     },
+    capital: normalizeCapital(capitalSrc),
   };
 }
 
@@ -189,6 +199,36 @@ export function getProfile() {
 
 export function getTelemetry() {
   return clone(telemetryState);
+}
+
+export function getCapitalSettings() {
+  return normalizeCapital(profileState.capital);
+}
+
+export function setCapitalTotal(value) {
+  const next = normalizeCapital({ ...profileState.capital, total: value });
+  if (
+    next.total === profileState.capital.total &&
+    next.reservePct === profileState.capital.reservePct
+  ) {
+    return getProfile();
+  }
+  profileState.capital = next;
+  notifyProfile();
+  return getProfile();
+}
+
+export function setReservePct(value) {
+  const next = normalizeCapital({ ...profileState.capital, reservePct: value });
+  if (
+    next.total === profileState.capital.total &&
+    next.reservePct === profileState.capital.reservePct
+  ) {
+    return getProfile();
+  }
+  profileState.capital = next;
+  notifyProfile();
+  return getProfile();
 }
 
 export function subscribeProfile(fn) {
@@ -465,6 +505,78 @@ export function initProfile({ root = null, openButton = null } = {}) {
   });
   identitySection.append(identityTitle, nameField, swatchRow);
 
+  // ---- Capital allocation ----
+  const capitalSection = document.createElement('section');
+  capitalSection.className = 'profile-section profile-capital-section';
+  const capitalHead = document.createElement('div');
+  capitalHead.className = 'profile-section-head';
+  const capitalTitle = document.createElement('h3');
+  capitalTitle.className = 'profile-section-title';
+  capitalTitle.textContent = '资金配置';
+  const capitalBadge = createBadge('Stage 4 护栏共用', 'offline');
+  capitalHead.append(capitalTitle, capitalBadge);
+  const capitalHint = document.createElement('p');
+  capitalHint.className = 'profile-hint';
+  capitalHint.textContent =
+    '备用金是应对黑天鹅与回撤的干火药（dry powder），正常交易不应动用或侵占；Stage 4 会按「可动用资金」拦截会触碰备用金红线的新单。';
+
+  const capitalTotalField = document.createElement('label');
+  capitalTotalField.className = 'field profile-capital-total-field';
+  const capitalTotalLabel = document.createElement('span');
+  capitalTotalLabel.textContent = '总资金（USD）';
+  const capitalTotalInput = document.createElement('input');
+  capitalTotalInput.type = 'number';
+  capitalTotalInput.id = 'profile-capital-total';
+  capitalTotalInput.className = 'number-input';
+  capitalTotalInput.min = '100';
+  capitalTotalInput.max = '10000000';
+  capitalTotalInput.step = '100';
+  capitalTotalInput.inputMode = 'decimal';
+  capitalTotalInput.autocomplete = 'off';
+  capitalTotalField.append(capitalTotalLabel, capitalTotalInput);
+  const capitalRangeHint = document.createElement('p');
+  capitalRangeHint.className = 'profile-hint profile-capital-range-hint';
+  capitalRangeHint.textContent = '支持范围 $100 – $10,000,000（默认 $10,000）';
+
+  const reserveRow = document.createElement('div');
+  reserveRow.className = 'slider-row profile-risk-row profile-capital-reserve-row';
+  const reserveHead = document.createElement('div');
+  reserveHead.className = 'slider-head';
+  const reserveLabel = document.createElement('label');
+  reserveLabel.className = 'slider-label';
+  reserveLabel.htmlFor = 'profile-reserve-pct';
+  reserveLabel.textContent = '备用金比例';
+  const reserveReadout = document.createElement('output');
+  reserveReadout.className = 'slider-readout';
+  reserveReadout.id = 'profile-reserve-readout';
+  reserveReadout.htmlFor = 'profile-reserve-pct';
+  reserveHead.append(reserveLabel, reserveReadout);
+  const reserveInput = document.createElement('input');
+  reserveInput.type = 'range';
+  reserveInput.id = 'profile-reserve-pct';
+  reserveInput.min = '0';
+  reserveInput.max = '80';
+  reserveInput.step = '1';
+  reserveInput.setAttribute('aria-label', '备用金比例');
+  reserveRow.append(reserveHead, reserveInput);
+
+  const capitalDonutMount = document.createElement('div');
+  capitalDonutMount.id = 'profile-capital-donut';
+  capitalDonutMount.className = 'capital-donut-mount';
+  const capitalDonut = createCapitalDonut(capitalDonutMount, {
+    idPrefix: 'profile-capital',
+    warningId: 'profile-reserve-warning',
+  });
+
+  capitalSection.append(
+    capitalHead,
+    capitalHint,
+    capitalTotalField,
+    capitalRangeHint,
+    reserveRow,
+    capitalDonutMount,
+  );
+
   // ---- Mastery ----
   const masterySection = document.createElement('section');
   masterySection.className = 'profile-section';
@@ -604,7 +716,7 @@ export function initProfile({ root = null, openButton = null } = {}) {
   telemetryFoot.append(lastDataset, resetBtn);
   telemetrySection.append(telemetryHead, telemetryGrid, telemetryFoot);
 
-  body.append(identitySection, masterySection, riskSection, telemetrySection);
+  body.append(identitySection, capitalSection, masterySection, riskSection, telemetrySection);
   drawer.append(header, body);
   mount.appendChild(backdrop);
   mount.appendChild(drawer);
@@ -639,6 +751,53 @@ export function initProfile({ root = null, openButton = null } = {}) {
     riskFieldsWrap.appendChild(row);
     return { field, input, readout };
   });
+
+  capitalTotalInput.addEventListener('input', () => {
+    const raw = capitalTotalInput.value;
+    if (raw === '' || raw === null) return;
+    const n = Number(raw);
+    // Only live-update within the valid range; clamping happens on change/blur so
+    // partial typing (e.g. "5" while entering 50000) never flashes false breaches.
+    if (!Number.isFinite(n) || n < 100 || n > 10000000) return;
+    setCapitalTotal(n);
+  });
+  const commitCapitalTotal = () => {
+    const raw = capitalTotalInput.value.trim();
+    if (raw !== '' && Number.isFinite(Number(raw))) {
+      setCapitalTotal(Number(raw));
+    }
+    capitalTotalInput.value = String(getProfile().capital.total);
+  };
+  capitalTotalInput.addEventListener('change', commitCapitalTotal);
+  capitalTotalInput.addEventListener('blur', commitCapitalTotal);
+  reserveInput.addEventListener('input', () => {
+    setReservePct(Number(reserveInput.value));
+  });
+
+  function renderCapitalUI(profile) {
+    const capital = normalizeCapital(profile.capital);
+    if (document.activeElement !== capitalTotalInput) {
+      const shown = capitalTotalInput.value;
+      if (shown === '' || Number(shown) !== capital.total) {
+        capitalTotalInput.value = String(capital.total);
+      }
+    }
+    if (Number(reserveInput.value) !== capital.reservePct) {
+      reserveInput.value = String(capital.reservePct);
+    }
+    const allocation = computeCapitalAllocation({
+      total: capital.total,
+      reservePct: capital.reservePct,
+      marginLocked: getMarginLocked(),
+    });
+    reserveReadout.textContent = `${capital.reservePct}% · ${fmtUsd(allocation.reserve, 0)}`;
+    reserveReadout.title = `备用金 ${fmtUsd(allocation.reserve, 0)}（总资金 ${fmtUsd(
+      allocation.total,
+      0,
+    )} 的 ${capital.reservePct}%）`;
+    reserveInput.setAttribute('aria-valuetext', reserveReadout.textContent);
+    capitalDonut.update(allocation);
+  }
 
   function syncChip(profile) {
     const letter = avatarLetter(profile.name);
@@ -681,6 +840,7 @@ export function initProfile({ root = null, openButton = null } = {}) {
       ctrl.readout.textContent = `${value}${ctrl.field.unit}`;
       ctrl.input.setAttribute('aria-valuetext', ctrl.readout.textContent);
     }
+    renderCapitalUI(profile);
   }
 
   function syncTelemetryUI(telemetry) {
@@ -693,6 +853,9 @@ export function initProfile({ root = null, openButton = null } = {}) {
 
   const unsubProfile = subscribeProfile(syncProfileUI);
   const unsubTelemetry = subscribeTelemetry(syncTelemetryUI);
+  const unsubPaper = subscribePaper(() => {
+    renderCapitalUI(getProfile());
+  });
 
   const focusables = () =>
     Array.from(
@@ -701,8 +864,28 @@ export function initProfile({ root = null, openButton = null } = {}) {
       ),
     ).filter((el) => !el.disabled && el.offsetParent !== null);
 
-  const open = () => {
-    if (isOpen) return;
+  function focusDrawerTarget(focusId) {
+    if (!focusId) {
+      closeBtn.focus();
+      return;
+    }
+    const target = drawer.querySelector(`#${focusId}`) || document.getElementById(focusId);
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center' });
+    }
+    if (target && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    } else {
+      closeBtn.focus();
+    }
+  }
+
+  const open = (options = {}) => {
+    const focusId = typeof options === 'string' ? options : options?.focusId;
+    if (isOpen) {
+      if (focusId) focusDrawerTarget(focusId);
+      return;
+    }
     isOpen = true;
     lastFocus = document.activeElement;
     backdrop.hidden = false;
@@ -714,7 +897,7 @@ export function initProfile({ root = null, openButton = null } = {}) {
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
     setTimeout(() => {
       if (!isOpen) return;
-      closeBtn.focus();
+      focusDrawerTarget(focusId);
     }, 30);
   };
 
@@ -775,7 +958,7 @@ export function initProfile({ root = null, openButton = null } = {}) {
     trigger.setAttribute('aria-haspopup', 'dialog');
     trigger.setAttribute('aria-controls', 'profile-drawer');
     trigger.setAttribute('aria-expanded', 'false');
-    trigger.addEventListener('click', open);
+    trigger.addEventListener('click', () => open());
   }
 
   // Seed localStorage with normalized defaults so the three documented keys
@@ -794,6 +977,7 @@ export function initProfile({ root = null, openButton = null } = {}) {
       if (resetTimer) clearTimeout(resetTimer);
       unsubProfile();
       unsubTelemetry();
+      unsubPaper();
     },
   };
 }

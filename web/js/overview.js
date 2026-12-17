@@ -10,7 +10,9 @@ import {
   masteryCount,
   levelForCount,
 } from './profile.js';
-import { createMetricCard, createCallout, createBadge } from './ui.js';
+import { createMetricCard, createCallout, createBadge, fmtUsd } from './ui.js';
+import { computeCapitalAllocation, createCapitalDonut } from './capital.js';
+import { getMarginLocked, subscribePaper } from './paper.js';
 
 const STAGE_CARDS = [
   {
@@ -147,6 +149,56 @@ export function initOverview(panel, ctx = {}) {
   }
 
   // ------------------------------------------------------------------
+  // Capital allocation mirror (compact donut + 4-bucket numeric legend)
+  // ------------------------------------------------------------------
+  const capitalPanel = document.createElement('section');
+  capitalPanel.className = 'panel overview-capital';
+  const capitalHead = createPanelHead(
+    '资金配置',
+    '按备用金、保证金 / 持仓占用与可动用资金分桶；Stage 4 模拟持仓会实时同步。',
+  );
+  const capitalEditBtn = document.createElement('button');
+  capitalEditBtn.type = 'button';
+  capitalEditBtn.className = 'btn btn-secondary btn-sm';
+  capitalEditBtn.id = 'overview-capital-edit';
+  capitalEditBtn.textContent = '编辑资金配置';
+  capitalEditBtn.addEventListener('click', () => {
+    if (typeof ctx.openProfile === 'function') {
+      ctx.openProfile({ focusId: 'profile-capital-total' });
+    } else {
+      document.getElementById('open-profile')?.click();
+    }
+  });
+  capitalHead.head.appendChild(capitalEditBtn);
+  const capitalBody = document.createElement('div');
+  capitalBody.className = 'panel-body overview-capital-body';
+  const overviewCapitalMount = document.createElement('div');
+  overviewCapitalMount.id = 'overview-capital-donut';
+  overviewCapitalMount.className = 'capital-donut-mount';
+  const capitalDonut = createCapitalDonut(overviewCapitalMount, {
+    idPrefix: 'overview-capital',
+    compact: true,
+    warningId: 'overview-reserve-warning',
+  });
+  const capitalSide = document.createElement('div');
+  capitalSide.className = 'overview-capital-side';
+  const capitalStatus = document.createElement('p');
+  capitalStatus.id = 'overview-capital-status';
+  capitalStatus.className = 'overview-capital-status';
+  capitalStatus.setAttribute('role', 'status');
+  capitalStatus.setAttribute('aria-live', 'polite');
+  const capitalRules = document.createElement('ul');
+  capitalRules.className = 'overview-capital-rules';
+  capitalRules.innerHTML = `
+    <li><strong>备用金</strong> = 总资金 × 备用金比例（默认 20%），作为黑天鹅缓冲不参与主动交易。</li>
+    <li><strong>保证金 / 持仓占用</strong> = Stage 4 未平模拟持仓名义合计，移除持仓后实时释放。</li>
+    <li><strong>可动用资金</strong> = max(0, 总资金 − 备用金 − 持仓占用)，Stage 4 新单不得超过该额度。</li>
+  `;
+  capitalSide.append(capitalStatus, capitalRules);
+  capitalBody.append(overviewCapitalMount, capitalSide);
+  capitalPanel.append(capitalHead.head, capitalBody);
+
+  // ------------------------------------------------------------------
   // Row 3 (col 1–8) — 4-Stage Learning Path
   // ------------------------------------------------------------------
   const pathPanel = document.createElement('section');
@@ -248,8 +300,28 @@ export function initOverview(panel, ctx = {}) {
   railBody.append(basicsBtn, tourBtn, riskSlot, editRiskBtn);
   rail.append(railHead.head, railBody);
 
-  grid.append(hero, kpiSection, pathPanel, rail);
+  grid.append(hero, kpiSection, capitalPanel, pathPanel, rail);
   panel.appendChild(grid);
+
+  function renderCapital() {
+    const profile = getProfile();
+    const allocation = computeCapitalAllocation({
+      total: profile.capital.total,
+      reservePct: profile.capital.reservePct,
+      marginLocked: getMarginLocked(),
+    });
+    capitalDonut.update(allocation);
+    capitalStatus.classList.toggle('is-over-reserve', allocation.overReserve);
+    capitalStatus.textContent = allocation.overReserve
+      ? `${allocation.warning}。请平掉部分模拟持仓、提高总资金，或适度调低备用金比例以恢复可动用资金。`
+      : `备用金缓冲完好：可动用资金 ${fmtUsd(
+          allocation.available,
+          0,
+        )}，Stage 4 新单不得超过该额度；当前持仓占用 ${fmtUsd(
+          allocation.marginLocked,
+          0,
+        )}。`;
+  }
 
   function renderProfileDependent() {
     const profile = getProfile();
@@ -280,10 +352,12 @@ export function initOverview(panel, ctx = {}) {
         text: `回撤警戒线 ${risk.maxDdPct}% · 单笔最大仓位 ${risk.maxPosPct}% · 默认手续费/滑点 ${risk.feeBps}/${risk.slipBps} bps。阈值仅保存在浏览器本地，Stage 4 护栏与回放剧场会实时读取。`,
       }),
     );
+    renderCapital();
   }
 
   const unsubProfile = subscribeProfile(renderProfileDependent);
   const unsubTelemetry = subscribeTelemetry(renderProfileDependent);
+  const unsubPaper = subscribePaper(renderCapital);
 
   renderProfileDependent();
 
@@ -303,6 +377,8 @@ export function initOverview(panel, ctx = {}) {
     destroy: () => {
       unsubProfile();
       unsubTelemetry();
+      unsubPaper();
+      capitalDonut.destroy();
       theater.destroy();
     },
   };

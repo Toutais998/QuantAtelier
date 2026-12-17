@@ -7,6 +7,7 @@ import {
   getDataset,
   listDatasets,
   getMode,
+  isEngineConnected,
   onModeChange,
 } from './bridge.js';
 import {
@@ -47,6 +48,15 @@ import {
   recordSimRun,
   markStageMastery,
 } from './profile.js';
+import { computeCapitalAllocation } from './capital.js';
+import {
+  getPaperPositions,
+  getMarginLocked,
+  addPaperPosition,
+  removePaperPosition,
+  nextPaperPositionId,
+  subscribePaper,
+} from './paper.js';
 
 const CAPITAL = 10000;
 const DEFAULT_FEE = 10;
@@ -1956,7 +1966,6 @@ export function createStage4(container, ctx = {}) {
 
   const state = {
     side: 'buy',
-    positions: [],
     paperStatus: {
       phase: 'phase_2_planned',
       running: false,
@@ -1967,19 +1976,38 @@ export function createStage4(container, ctx = {}) {
       note: '正在读取模拟盘状态…',
     },
   };
-  let positionSeq = 0;
+  // Positions live in the shared web/js/paper.js store; expose them on state for compatibility.
+  Object.defineProperty(state, 'positions', {
+    enumerable: true,
+    configurable: true,
+    get: () => getPaperPositions(),
+  });
   let logSeq = 0;
   let guardrailSeq = 0;
   const logs = [];
   const logIndexByKey = new Map();
 
+  function baseCapital() {
+    const cap = Number(getProfile()?.capital?.total);
+    return Number.isFinite(cap) && cap > 0 ? cap : CAPITAL;
+  }
+
   function riskKeyOf(risk) {
     return `${risk.maxPosPct}|${risk.maxDdPct}|${risk.feeBps}|${risk.slipBps}`;
   }
 
+  function capitalKeyOf(capital) {
+    const total = Number(capital?.total);
+    const reservePct = Number(capital?.reservePct);
+    return `${Number.isFinite(total) ? total : ''}|${
+      Number.isFinite(reservePct) ? reservePct : ''
+    }`;
+  }
+
   function riskSummaryText(risk = getProfile().risk) {
-    const maxExposure = (CAPITAL * risk.maxPosPct) / 100;
-    return `风险护栏已启用：单笔/累计模拟名义 ≤ 本金 ${fmtUsd(CAPITAL, 0)} 的 ${risk.maxPosPct}%（${fmtUsd(
+    const capital = baseCapital();
+    const maxExposure = (capital * risk.maxPosPct) / 100;
+    return `风险护栏已启用：单笔/累计模拟名义 ≤ 本金 ${fmtUsd(capital, 0)} 的 ${risk.maxPosPct}%（${fmtUsd(
       maxExposure,
       0,
     )}）；最大回撤警戒线 ${risk.maxDdPct}%；默认手续费/滑点 ${risk.feeBps}/${risk.slipBps} bps。`;
@@ -1987,7 +2015,11 @@ export function createStage4(container, ctx = {}) {
 
   function updatePaperCopy() {
     const risk = getProfile().risk;
-    paperSub.textContent = `纸面模拟：参考当前数据集最新收盘价，按 ${risk.feeBps} bps 手续费与 ${risk.slipBps} bps 滑点估算；单笔/累计仓位上限本金 ${risk.maxPosPct}%、回撤警戒线 ${risk.maxDdPct}%。仅保存在浏览器内存。`;
+    const capital = baseCapital();
+    paperSub.textContent = `纸面模拟：参考当前数据集最新收盘价，按 ${risk.feeBps} bps 手续费与 ${risk.slipBps} bps 滑点估算；单笔/累计仓位上限为本金的 ${risk.maxPosPct}%（${fmtUsd(
+      capital,
+      0,
+    )}）、回撤警戒线 ${risk.maxDdPct}%。仅保存在浏览器内存。`;
   }
 
   const grid = document.createElement('div');
@@ -2046,6 +2078,13 @@ export function createStage4(container, ctx = {}) {
   const refPrice = document.createElement('div');
   refPrice.className = 'ticket-ref';
   refPrice.textContent = '参考价：—';
+  const ticketAvailable = document.createElement('div');
+  ticketAvailable.id = 's4-available-capital';
+  ticketAvailable.className = 'ticket-available';
+  ticketAvailable.setAttribute('role', 'status');
+  ticketAvailable.setAttribute('aria-live', 'polite');
+  ticketAvailable.textContent = '可动用资金 —';
+  notionalInput.setAttribute('aria-describedby', 's4-available-capital');
   const submitBtn = document.createElement('button');
   submitBtn.type = 'button';
   submitBtn.className = 'btn btn-primary';
@@ -2054,6 +2093,7 @@ export function createStage4(container, ctx = {}) {
     makeField('方向', sideSeg.el, 's4-side'),
     makeField('名义金额（USD）', notionalInput, 's4-notional'),
     refPrice,
+    ticketAvailable,
     submitBtn,
   );
   paperBody.appendChild(ticket);
@@ -2112,7 +2152,7 @@ export function createStage4(container, ctx = {}) {
       <div class="host-chips"><span class="host-chip">Toutais-Mac</span><span class="host-chip">Toutais-PC</span></div>
       <ul class="roadmap-list">
         <li>复用当前零打包 HTML/CSS/ES 模块前端，不引入额外构建链。</li>
-        <li>通过 Tauri 2 原生 <code>invoke()</code> IPC 对齐 <code>bridge.js</code> 中预留的 <code>invokeTauri()</code> 桩。</li>
+        <li>通过 Tauri 2 原生 <code>invoke()</code> IPC 对齐 <code>bridge.js</code> 的 Tauri 命令（<code>qa_health</code> / <code>qa_list_datasets</code> / <code>qa_fetch_market</code>）。</li>
         <li>本地数据缓存、离线启动与桌面文件读写。</li>
         <li>交付 macOS 与 Windows 桌面安装包。</li>
       </ul>
@@ -2181,7 +2221,7 @@ export function createStage4(container, ctx = {}) {
 
   const fetchDivider = document.createElement('div');
   fetchDivider.className = 'rail-divider';
-  fetchDivider.textContent = '获取最新数据（POST /api/fetch）';
+  fetchDivider.textContent = '获取最新数据（POST /api/fetch · Tauri qa_fetch_market）';
   controls.body.appendChild(fetchDivider);
 
   const symbols = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT']);
@@ -2264,6 +2304,32 @@ export function createStage4(container, ctx = {}) {
     } else {
       refPrice.textContent = '参考价：—（暂无数据集）';
     }
+  }
+
+  function updateTicketCapital() {
+    const profile = getProfile();
+    const allocation = computeCapitalAllocation({
+      total: baseCapital(),
+      reservePct: profile.capital?.reservePct,
+      marginLocked: getMarginLocked(),
+    });
+    const breachPrefix = allocation.overReserve
+      ? `已侵占备用金（缺口 ${fmtUsd(allocation.shortfall, 0)}） · `
+      : '';
+    ticketAvailable.textContent = `${breachPrefix}可动用资金 ${fmtUsd(
+      allocation.available,
+      0,
+    )} · 总资金 ${fmtUsd(allocation.total, 0)} · 备用金 ${fmtUsd(
+      allocation.reserve,
+      0,
+    )} · 持仓占用 ${fmtUsd(allocation.marginLocked, 0)}`;
+    ticketAvailable.dataset.available = String(Number(allocation.available.toFixed(2)));
+    ticketAvailable.dataset.total = String(Number(allocation.total.toFixed(2)));
+    ticketAvailable.dataset.reserve = String(Number(allocation.reserve.toFixed(2)));
+    ticketAvailable.dataset.marginLocked = String(
+      Number(allocation.marginLocked.toFixed(2)),
+    );
+    ticketAvailable.classList.toggle('is-over-reserve', allocation.overReserve);
   }
 
   function renderPaperStatus() {
@@ -2356,11 +2422,12 @@ export function createStage4(container, ctx = {}) {
 
   function renderPositions() {
     const ds = currentDataset;
+    const positions = getPaperPositions();
     const rows = [];
     let totalPnl = 0;
     let totalFees = 0;
 
-    for (const p of state.positions) {
+    for (const p of positions) {
       // Each position is marked against the dataset it was opened on.
       const pds = getDataset(p.datasetId) || ds;
       const mark = pds?.bars?.length ? pds.bars[pds.bars.length - 1][4] : NaN;
@@ -2379,10 +2446,12 @@ export function createStage4(container, ctx = {}) {
       actionBtn.textContent = '移除';
       actionBtn.setAttribute('aria-label', `移除模拟持仓 ${p.id}`);
       actionBtn.addEventListener('click', () => {
-        state.positions = state.positions.filter((x) => x.id !== p.id);
+        const removed = removePaperPosition(p.id);
+        if (!removed) return;
         addGuardrail('info', `已移除模拟持仓 #${p.id}（${p.side === 'buy' ? '买入' : '卖出'} ${fmtNum(p.qty, 5)} ${asset}）。`);
         checkExposureRisk();
-        renderPositions();
+        checkReserveRisk();
+        renderLessons();
       });
       rows.push({
         symbol,
@@ -2413,7 +2482,7 @@ export function createStage4(container, ctx = {}) {
       });
     }
 
-    positionSummary.textContent = `本地模拟持仓 ${state.positions.length} 笔 · 浮动盈亏 ${fmtUsd(totalPnl)} · 累计手续费 ${fmtUsd(totalFees)}`;
+    positionSummary.textContent = `本地模拟持仓 ${positions.length} 笔 · 浮动盈亏 ${fmtUsd(totalPnl)} · 累计手续费 ${fmtUsd(totalFees)}`;
     positionTableSlot.innerHTML = '';
     positionTableSlot.appendChild(
       createTable({
@@ -2456,7 +2525,7 @@ export function createStage4(container, ctx = {}) {
         strategy,
         dataset_id: ds.dataset_id || selectedId,
         params,
-        initial_capital: CAPITAL,
+        initial_capital: baseCapital(),
         fee_bps: risk.feeBps,
         slippage_bps: risk.slipBps,
       });
@@ -2478,19 +2547,43 @@ export function createStage4(container, ctx = {}) {
 
   function checkExposureRisk() {
     const risk = getProfile().risk;
-    const cap = (CAPITAL * risk.maxPosPct) / 100;
-    const openExposure = state.positions.reduce(
-      (sum, p) => sum + (Number(p.notional) || 0),
-      0,
-    );
+    const capital = baseCapital();
+    const cap = (capital * risk.maxPosPct) / 100;
+    const openExposure = getMarginLocked();
+    const positions = getPaperPositions();
     const key = 'exposure-risk';
-    if (state.positions.length > 0 && openExposure > cap + 1e-9) {
+    if (positions.length > 0 && openExposure > cap + 1e-9) {
       addGuardrail(
         'danger',
         `存量模拟持仓累计名义 ${fmtUsd(openExposure)} 超过当前仓位上限 ${fmtUsd(
           cap,
           0,
-        )}（本金 ${risk.maxPosPct}%），请减仓或移除持仓。`,
+        )}（本金 ${fmtUsd(capital, 0)} 的 ${risk.maxPosPct}%），请减仓或移除持仓。`,
+        key,
+      );
+    } else {
+      removeGuardrailKey(key);
+    }
+  }
+
+  function checkReserveRisk() {
+    const profile = getProfile();
+    const allocation = computeCapitalAllocation({
+      total: baseCapital(),
+      reservePct: profile.capital?.reservePct,
+      marginLocked: getMarginLocked(),
+    });
+    const key = 'reserve-risk';
+    if (allocation.overReserve) {
+      addGuardrail(
+        'danger',
+        `已侵占备用金红线：持仓占用 ${fmtUsd(allocation.marginLocked, 0)} 超过总资金 ${fmtUsd(
+          allocation.total,
+          0,
+        )} − 备用金 ${fmtUsd(allocation.reserve, 0)}，缺口 ${fmtUsd(
+          allocation.shortfall,
+          0,
+        )}；请平掉部分模拟持仓、提高总资金，或适度调低备用金比例以恢复可动用资金。`,
         key,
       );
     } else {
@@ -2514,9 +2607,11 @@ export function createStage4(container, ctx = {}) {
     const symbol = ds.symbol || selectedId;
     const baseAsset = baseAssetOf(symbol);
     const datasetId = ds.dataset_id || selectedId;
-    const risk = getProfile().risk;
-    const maxExposure = (CAPITAL * risk.maxPosPct) / 100;
-    const openExposure = state.positions.reduce((sum, p) => sum + (Number(p.notional) || 0), 0);
+    const profile = getProfile();
+    const risk = profile.risk;
+    const capital = baseCapital();
+    const maxExposure = (capital * risk.maxPosPct) / 100;
+    const openExposure = getMarginLocked();
     const totalExposure = openExposure + notional;
     if (notional > maxExposure || totalExposure > maxExposure) {
       const detail =
@@ -2525,12 +2620,37 @@ export function createStage4(container, ctx = {}) {
           : `现有敞口 ${fmtUsd(openExposure)} + 新单 ${fmtUsd(notional)} = ${fmtUsd(totalExposure)}`;
       addGuardrail(
         'danger',
-        `仓位拦截：${detail} 超过本金 ${fmtUsd(CAPITAL, 0)} 的 ${risk.maxPosPct}% 单笔/累计仓位上限（${fmtUsd(
+        `仓位拦截：${detail} 超过本金 ${fmtUsd(capital, 0)} 的 ${risk.maxPosPct}% 单笔/累计仓位上限（${fmtUsd(
           maxExposure,
           0,
         )}），模拟单被拒绝。`,
       );
       showToast(`仓位拦截：单笔与累计名义合计不得超过 ${fmtUsd(maxExposure, 0)}`, 'danger');
+      return;
+    }
+    const allocation = computeCapitalAllocation({
+      total: capital,
+      reservePct: profile.capital?.reservePct,
+      marginLocked: getMarginLocked(),
+    });
+    if (notional > allocation.available + 1e-9) {
+      addGuardrail(
+        'danger',
+        `备用金保护拦截：新单名义 ${fmtUsd(notional, 0)} 超过可动用资金 ${fmtUsd(
+          allocation.available,
+          0,
+        )}（总资金 ${fmtUsd(allocation.total, 0)} − 备用金 ${fmtUsd(
+          allocation.reserve,
+          0,
+        )} − 持仓占用 ${fmtUsd(
+          allocation.marginLocked,
+          0,
+        )}），将侵占备用金红线，模拟单被拒绝。建议：将下单名义金额调至 ≤ ${fmtUsd(
+          allocation.available,
+          0,
+        )}，或先平掉部分持仓，或在右上角「${profile.name || 'Toutais'}」档案中提高总资金或调低备用金比例。`,
+      );
+      showToast(`备用金保护：新单不得超过可动用资金 ${fmtUsd(allocation.available, 0)}`, 'danger');
       return;
     }
     const feeRate = risk.feeBps / 10000;
@@ -2539,7 +2659,7 @@ export function createStage4(container, ctx = {}) {
     const qty = notional / fill;
     const fee = notional * feeRate;
     const pos = {
-      id: ++positionSeq,
+      id: nextPaperPositionId(),
       side: state.side,
       qty,
       entry: fill,
@@ -2549,24 +2669,32 @@ export function createStage4(container, ctx = {}) {
       symbol,
       datasetId,
     };
-    state.positions.push(pos);
+    addPaperPosition(pos);
     addGuardrail(
       'up',
       `模拟单通过：${state.side === 'buy' ? '买入' : '卖出'} ${fmtUsd(notional)} @ ${fmtUsd(fill)}，数量 ${fmtNum(qty, 5)} ${baseAsset}（${symbol}），手续费 ${fmtUsd(fee)}（${risk.feeBps} bps + ${risk.slipBps} bps 滑点）；当前累计敞口 ${fmtUsd(totalExposure)}，未超过 ${risk.maxPosPct}% 仓位上限。`,
     );
     checkExposureRisk();
+    checkReserveRisk();
     renderPositions();
+    updateTicketCapital();
+    renderLessons();
     showToast('模拟单已记录到本地持仓账本', 'up');
   }
 
   function updateFetchAvailability() {
-    const offline = getMode() !== 'connected';
+    const mode = getMode();
+    const offline = !isEngineConnected();
     fetchBtn.disabled = offline;
     fetchBtn.title = offline ? '离线教学模式不可用' : '';
     if (offline) {
       fetchNote.textContent =
         '离线教学模式：需启动本地引擎（如 uv run python -m engine.server）并刷新页面后，才能调用 POST /api/fetch 获取最新数据；按钮已自动禁用。';
       fetchNote.className = 'fetch-note is-offline';
+    } else if (mode === 'tauri') {
+      fetchNote.textContent =
+        '桌面引擎已连接：点击后将通过 Tauri 原生 qa_fetch_market 抓取最新 K 线，并自动加入数据集列表。';
+      fetchNote.className = 'fetch-note is-connected';
     } else {
       fetchNote.textContent =
         '本地引擎已连接：点击后将调用 POST /api/fetch 获取最新 K 线，并自动加入数据集列表。';
@@ -2583,15 +2711,15 @@ export function createStage4(container, ctx = {}) {
         paperStatus: state.paperStatus,
         risk: profile.risk,
         profileName: profile.name,
-        positions: state.positions,
+        positions: getPaperPositions(),
         guardrails: logs,
-        capital: CAPITAL,
+        capital: baseCapital(),
       }),
     );
   }
 
   fetchBtn.addEventListener('click', async () => {
-    if (getMode() !== 'connected' || fetchBtn.disabled) return;
+    if (!isEngineConnected() || fetchBtn.disabled) return;
     const symbol = symSelect.value;
     const timeframe = tfSelect.value;
     const source = srcSelect.value;
@@ -2600,30 +2728,54 @@ export function createStage4(container, ctx = {}) {
     fetchBtn.textContent = '获取中…';
     try {
       const data = await postFetch({ symbol, timeframe, source, limit });
-      const barCount = data.bars ?? data.dataset?.bars?.length ?? 0;
+      const fetchedDataset = data.dataset || null;
+      const fetchedBars = data.bars ?? fetchedDataset?.bars?.length ?? 0;
       markStageMastery(4);
-      showToast(`已获取 ${data.symbol || symbol} ${data.timeframe || timeframe} · ${barCount} 根`, 'up');
+      const canonicalDataset = data.dataset_id ? getDataset(data.dataset_id) : null;
+      // In Tauri mode a fixture-colliding cache keeps fixture precedence for list/simulation;
+      // surface the canonical fixture while logging that live data was cached.
+      const fixturePrecedence =
+        getMode() === 'tauri' &&
+        canonicalDataset &&
+        fetchedDataset &&
+        canonicalDataset !== fetchedDataset;
+      const effectiveDataset = canonicalDataset || fetchedDataset || null;
+      const effectiveBars = Array.isArray(effectiveDataset?.bars)
+        ? effectiveDataset.bars.length
+        : fetchedBars;
+      showToast(
+        fixturePrecedence
+          ? `已获取 ${data.symbol || symbol} ${data.timeframe || timeframe} · ${fetchedBars} 根（已写入缓存；同名内置样本优先）`
+          : `已获取 ${data.symbol || symbol} ${data.timeframe || timeframe} · ${fetchedBars} 根`,
+        'up',
+      );
       const summary = {
         dataset_id: data.dataset_id,
-        symbol: data.symbol || symbol,
-        timeframe: data.timeframe || timeframe,
-        start: data.start,
-        end: data.end,
-        bars: barCount,
-        has_funding: Array.isArray(data.dataset?.funding) && data.dataset.funding.length > 0,
-        source: data.source || source,
+        symbol: effectiveDataset?.symbol || data.symbol || symbol,
+        timeframe: effectiveDataset?.timeframe || data.timeframe || timeframe,
+        start: effectiveDataset?.start ?? data.start,
+        end: effectiveDataset?.end ?? data.end,
+        bars: effectiveBars,
+        has_funding:
+          Array.isArray(effectiveDataset?.funding) && effectiveDataset.funding.length > 0,
+        source: effectiveDataset?.source || data.source || source,
       };
       const idx = datasetList.findIndex((d) => d.dataset_id === summary.dataset_id);
       if (idx >= 0) datasetList[idx] = summary;
       else datasetList.push(summary);
       selectedId = summary.dataset_id;
-      currentDataset = getDataset(summary.dataset_id) || data.dataset || null;
+      currentDataset = effectiveDataset || data.dataset || null;
       notifyActiveDataset(ctx, currentDataset);
       rebuildDatasetSelect();
       updateDataSummary();
       updateTicketReference();
       renderPositions();
-      addGuardrail('info', `数据拉取成功：${summary.symbol} ${summary.timeframe} · ${barCount} 根（source=${summary.source}）。`);
+      addGuardrail(
+        'info',
+        fixturePrecedence
+          ? `数据拉取成功：${data.symbol || symbol} ${data.timeframe || timeframe} · ${fetchedBars} 根（source=${data.source || source}）；实时数据已写入本地缓存，但列表与模拟优先使用同名内置样本 ${summary.dataset_id}（${effectiveBars} 根）。`
+          : `数据拉取成功：${summary.symbol} ${summary.timeframe} · ${fetchedBars} 根（source=${summary.source}）。`,
+      );
       refreshGuardrails();
     } catch (err) {
       const msg = err?.message || '未知错误';
@@ -2640,6 +2792,14 @@ export function createStage4(container, ctx = {}) {
     if (e.key === 'Enter') applyPaperOrder();
   });
 
+  function syncPaperDependentUI() {
+    updateTicketCapital();
+    renderPositions();
+    checkExposureRisk();
+    checkReserveRisk();
+    renderLessons();
+  }
+
   const unsubMode = onModeChange(() => {
     updateFetchAvailability();
     renderLessons();
@@ -2650,26 +2810,43 @@ export function createStage4(container, ctx = {}) {
   updateTicketReference();
   updateDataSummary();
   updatePaperCopy();
+  updateTicketCapital();
   addGuardrail('info', riskSummaryText(), 'risk-summary');
   renderPaperStatus();
   renderPositions();
+  checkExposureRisk();
+  checkReserveRisk();
   renderLessons();
   refreshGuardrails();
 
+  const unsubPaper = subscribePaper(() => {
+    syncPaperDependentUI();
+  });
+
   let lastRiskKey = riskKeyOf(getProfile().risk);
+  let lastCapitalKey = capitalKeyOf(getProfile().capital);
   let lastProfileName = getProfile().name;
   const unsubProfile = subscribeProfile((profile) => {
     const nameChanged = profile.name !== lastProfileName;
-    const nextKey = riskKeyOf(profile.risk);
+    const nextRiskKey = riskKeyOf(profile.risk);
+    const nextCapitalKey = capitalKeyOf(profile.capital);
+    const capitalChanged = nextCapitalKey !== lastCapitalKey;
+    const riskChanged = nextRiskKey !== lastRiskKey;
     if (nameChanged) {
       lastProfileName = profile.name;
-      renderLessons();
     }
-    if (nextKey === lastRiskKey) return;
-    lastRiskKey = nextKey;
+    if (!riskChanged && !capitalChanged) {
+      if (nameChanged) renderLessons();
+      return;
+    }
+    lastRiskKey = nextRiskKey;
+    lastCapitalKey = nextCapitalKey;
     updatePaperCopy();
     addGuardrail('info', riskSummaryText(profile.risk), 'risk-summary');
+    updateTicketCapital();
     checkExposureRisk();
+    checkReserveRisk();
+    renderLessons();
     refreshGuardrails();
   });
 
@@ -2685,17 +2862,12 @@ export function createStage4(container, ctx = {}) {
       /* offline preview already rendered */
     });
 
-  // Exercise the Tauri IPC stub once so integration status is visible in devtools
-  // without ever throwing; the result is intentionally not required by the UI.
-  import('./bridge.js')
-    .then((m) => m.invokeTauri?.('ping', { source: 'stage4-preview' }))
-    .catch(() => {});
-
   return {
     getState: () => state,
     destroy: () => {
       unsubMode?.();
       unsubProfile?.();
+      unsubPaper?.();
     },
   };
 }

@@ -1,50 +1,43 @@
-# 后续步骤（NEXT STEP · 第二迭代收尾）
+# 后续迭代待办（NEXT STEP）
 
-按优先级排列，供下一轮会话直接接手。第二迭代已完成：实时抓取实测、永久一致性脚本 `scripts/check_parity.sh`、样本内/外切分（引擎 + 网页）、总览工作台 + SVG 标识 + `Toutais` 量化档案 + 导览、交易回放剧场、T03 遗留 P2 收口、图文 LaTeX 讲义与编译 PDF + 配套 GIF。
+- 更新时间：2026-12-17（Iteration 3 收尾）
+- 当前基线：Iteration 3 本地提交（尚未 push）
 
-## P0 — 桌面端与云端落地
+## 一、已在本迭代关闭
 
-1. **Tauri 2 打包（Phase 1 桌面端）**：在 `Toutais-Mac` 初始化 Tauri 2 工程，`frontendDist` 指向 `web/`；
-   在 `web/js/bridge.js` 的 `invokeTauri()` 中接入 Rust 命令，保持与 HTTP 相同的路径/JSON 信封
-   （`simulate`、`datasets`、`dataset`、`fetch`、`paper_status`、`save_cache`）。图标可由 `web/assets/favicon.svg`
-   与内联 `brand-logo` 导出。macOS `.app` 在 `Toutais-Mac` 构建，Windows/Linux 安装包在 `Toutais-PC` 构建；
-   **不要在 `Toutais-Linux` 上编译 Rust**。
-2. **Phase 2 模拟盘守护进程（`Toutais-Linux`）**：按 `Ali_Linux` 契约复制 `stacks/_template/` 为
-   `stacks/quantatelier/`，只跑轻量纸面交易循环并输出与 `GET /api/paper/status` 同结构的 JSON
-   （`phase`、`running`、`host`、`last_heartbeat`、`positions`、`equity`）；遵守 2 vCPU / 2 GiB 与
-   「不在服务器编译/重计算」护栏。阶段 4 的 `paperStatus.positions` 渲染路径已就绪，可直接对接。
+- [x] Windows 本地化：`scripts/check_parity.py` 跨平台 36 组一致性脚本（不再依赖 Bash/WSL）
+- [x] `Docs/tex/generate_figures.py` 中文字体候选加入 Windows 字体（仅改列表，未重新生成资产/PDF）
+- [x] 4 分桶资金配置（总资金 / 备用金 / 保证金·持仓占用 / 可动用资金）与交互式 SVG 环形图（档案抽屉 + 总览镜像）
+- [x] Stage 4 备用金保护护栏、`reserve-risk` 日志与可动用资金实时票面
+- [x] 纯 Rust Tauri 2 桌面端（5 个 `qa_*` 命令、路径安全、原子缓存、代理/重试抓取、`cargo test` 29 项、实时 Binance/OKX 冒烟）
+- [x] 三模式桥接（`桌面引擎已连接` / `本地引擎已连接` / `离线教学模式`）与同名 fixture 优先语义
+- [x] Windows release 构建 `src-tauri\target\release\QuantAtelier.exe` + 桌面快捷方式 `QuantAtelier.lnk` 验证
+- [x] 多 AI 审计闭环：T07（codex）2 P1 + 2 P2、T08（agy）8 P1 + 5 P2 全部修复并复验
 
-## P1 — 数据与一致性加固
+## 二、下一迭代候选（按优先级）
 
-3. **实时抓取数据集命名空间化**：当前 `/api/fetch` 对同名交易对/周期（如 `BTCUSDT_1h`）会写入
-   `data/cache/BTCUSDT_1h.json`，但 `list_datasets()` 与 `load_dataset()` 优先内置样本（`Docs/CONTRACT.md` §10.1）。
-   建议为实时抓取生成独立 `dataset_id`（如 `BTCUSDT_1h_live` 或带日期后缀）或在 `/api/fetch` 中加
-   `override` 选项，并在阶段 4 数据摘要里标注数据来源与抓取时间。
-4. **真实永续基差采集**：`data_fetcher.py` 目前对实时数据集写入 `basis_bps: null`（按 0 处理）；若要让阶段 3
-   使用真实交易所基差，可在 `/api/fetch` 流程中补充「标记价格/永续中间价 − 现货中间价」采集并写入
-   `basis_bps`，同时补充对应 pytest 与 parity 用例。
-5. **一致性脚本扩展**：`scripts/check_parity.sh` 的用例清单硬编码在 heredoc 中；若新增策略参数或新时间周期，
-   请同步加入 main/OOS 用例。可增加 `--quick` 模式仅跑 main+validation（本地秒级反馈）。
-6. **CI 化**：在 `Toutais-PC` 或 GitHub Actions 中顺序执行
-   `uv run pytest -v`、`bash scripts/check_parity.sh`（Windows 用 Git Bash/WSL）、`node --check web/**/*.js`。
+1. **macOS `.app` / `.dmg` 打包（`Toutais-Mac`）**
+   - 在 macOS 上执行 `cargo tauri build`，验证 `decorations: true` 下原生红黄绿交通灯、Dock 图标（`icon.icns`）与 `web/` 资源嵌入。
+   - 检查 `withGlobalTauri` 在 macOS WKWebView 下的 `window.__TAURI__.core.invoke` 行为（与 Windows WebView2 对齐）。
+2. **桌面端真实窗口 CDP 自动化验证**
+   - 目前 release exe 冒烟验证进程存活/WebView2/响应性，UI 行为由无头 Chrome 三模式 mock 覆盖；后续可在 debug 构建或通过 `tauri::test` 补一条真实 WebView 集成冒烟（可选）。
+3. **Tauri 安装包与自动更新路线**
+   - Windows NSIS/MSI 打包（`cargo tauri build --bundles nsis`），文件名/版本/图标与 `com.toutais.quantatelier` 对齐；暂不引入在线自动更新与遥测。
+4. **Tauri 缓存命名空间化**
+   - 当前 `BTCUSDT_1h` 等同名实时抓取数据会写入 `data/cache/<id>.json`，但列表/读取/模拟按契约优先 fixture，桌面端日志已提示「优先使用同名内置样本」；后续可讨论是否引入 `cache:` 前缀或独立命名空间，使同名实时数据集可直接选择（需同步 Python/Rust/bridge/CONTRACT）。
+5. **Phase 2 `Toutais-Linux` 模拟盘守护进程**
+   - 严格复用 `Ali_Linux/stacks/_template/` 部署规范（2 vCPU / 2 GiB 内存上限、不编译 Rust），实现 `/api/paper/status` 真实心跳/持仓并保持 `qa_paper_status` 同构。
+6. **桌面图标精简与打包资源审计**
+   - `cargo tauri icon` 生成的 `src-tauri/icons/android`、`ios` 占位图标可评估移除（仅保留桌面 ICO/ICNS/PNG 与 Square 系列），减小仓库体积。
+7. **测试资产与文档**
+   - 按需将本轮临时无头 Chrome CDP 验证脚本（已从 `.ai_handoff/` 清理）整理为可选 `scripts/verify_web.mjs` 验收工具（不默认运行，不依赖外部包）。
+   - 若未来用户明确要求再更新讲义：须先确认 `Docs/tex/量化交易入门.tex` 手动改动与 `Docs/量化交易入门.pdf` 的编译流程，且不得在未授权情况下覆盖用户编辑。
+8. **Git 推送**
+   - 当前提交仅本地保存；等待用户确认后手动 `git push`。
 
-## P2 — 教学内容与界面打磨
+## 三、已知风险与维护提醒
 
-7. **小屏与响应式回归**：用无头 Chrome 在 390×844（手机）与 820×1180（平板）两种视口下逐页截图复查
-   总览剧场控制条、档案抽屉、导览切口与阶段 2 IS/OOS 卡片。
-8. **剧场细节增强**：可选的成交点回看"上一笔"按钮、`funding_arb` 预设的逐 8 小时资金费入账动画、
-   回放结束后的收益 vs 定投基准小结卡（数据已在 `state.result.metrics` 中）。
-9. **档案与风控联动加深**：阶段 4 模拟下单目前只拦截单笔与累计敞口（25% 上限读取自档案）；可进一步在
-   总览 KPI 给出「距风控阈值余量」提示，并在回放剧场超过回撤警戒线时于 HUD 触发色标。
-10. **讲义印刷版与电子版分离**：`Docs/tex/量化交易入门.tex` 已内嵌 6 张矢量插图；后续可在书末加入
-    `\appendix` 术语速查卡（A4 单页可裁剪），并考虑把 GIF 首帧导出为 PDF 静态缩略图以便纸质读者。
-11. **其余 T05 未返回项**：`agy` T05 在 180 s 超时被截断，末尾可能尚有少量 P2 未返回；下一次运行前可
-    将 `--exec-timeout` 提高或拆分评审文件范围为两批。
-
-## 可选 — 引擎能力扩展
-
-12. **参数扫描与过拟合热力图**：在 `Toutais-PC` 上做多标的 × `(fast, slow)` 的样本内/外收益差热力图
-    （输出到 `Docs/tex/assets/` 或临时目录），配合第 5.4 节「参数过拟合」讲解。
-13. **Walk-forward 分析**：在现有 `split_ratio` 之上增加滚动窗口（rolling in-sample / out-of-sample）指标。
-14. **Parquet 缓存**：如需更大历史数据量，可为 `engine/data_fetcher.py` 增加 Parquet 缓存（需引入
-    `pyarrow`，记得同步 `pyproject.toml`、`uv.lock` 与 `Docs/CONTRACT.md` §10）。
+- 修改 `web/` 或 `src-tauri/` 任一源文件后，必须重新执行 `cd src-tauri && cargo tauri build --no-bundle`，否则 `QuantAtelier.exe` 内嵌前端会过期。
+- 同名 fixture 与缓存共存时：`data/cache/<id>.json` 会被实时抓取覆盖，但列表/读取/模拟优先 `data/fixtures/<id>.json`（`origin:"fixture", cached_copy:true`）；请勿手动删除或改写 `data/fixtures/`。
+- `Docs/tex/量化交易入门.tex`、`Docs/量化交易入门.pdf` 为只读保护文件，任何脚本/代理不得自动重编译或覆盖。
+- 外部 CLI 并发：`agy` 必须经锁包装串行；仓内 `codex`/`claude` 并发 ≤ 1（同机可能有其他项目并行）。

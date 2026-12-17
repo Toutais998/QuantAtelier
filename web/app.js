@@ -8,6 +8,7 @@ import {
   getDataset,
   getMode,
   getModeInfo,
+  isEngineConnected,
   onModeChange,
   getSampleMeta,
 } from './js/bridge.js';
@@ -55,14 +56,26 @@ const appState = {
 
 function updateModeBadge() {
   const badge = document.getElementById('mode-badge');
-  const connected = getMode() === 'connected';
+  const mode = getMode();
+  const connected = isEngineConnected();
   if (badge) {
-    badge.textContent = connected ? '本地引擎已连接' : '离线教学模式';
-    badge.className = connected ? 'badge badge-connected' : 'badge badge-offline';
     const info = getModeInfo();
-    badge.title = connected
-      ? `已连接本地引擎 ${info.health?.service || 'quantatelier-engine'} v${info.health?.version || ''}`
-      : '使用内置教学样本，在浏览器本地完成所有计算';
+    const version = info.health?.version ? ` v${info.health.version}` : '';
+    if (mode === 'tauri') {
+      badge.textContent = '桌面引擎已连接';
+      badge.className = 'badge badge-connected';
+      badge.title = `已连接桌面引擎（Tauri 2 · Rust） ${
+        info.health?.service || 'quantatelier-engine'
+      }${version}`;
+    } else if (mode === 'connected') {
+      badge.textContent = '本地引擎已连接';
+      badge.className = 'badge badge-connected';
+      badge.title = `已连接本地引擎 ${info.health?.service || 'quantatelier-engine'}${version}`;
+    } else {
+      badge.textContent = '离线教学模式';
+      badge.className = 'badge badge-offline';
+      badge.title = '使用内置教学样本，在本地完成所有计算';
+    }
   }
   updateFooter();
 }
@@ -70,26 +83,34 @@ function updateModeBadge() {
 function updateFooter() {
   const footer = document.getElementById('footer-data');
   if (!footer) return;
-  const connected = getMode() === 'connected';
+  const mode = getMode();
+  const connected = isEngineConnected();
   const meta = getSampleMeta();
   const count = appState.datasets.length;
   const ds = appState.initialDataset;
   let stateText = '';
-  if (connected) {
-    stateText = `本地引擎已连接 · ${count} 个数据集`;
+  if (mode === 'tauri') {
+    stateText = `引擎状态：桌面引擎已连接 · ${count} 个数据集`;
+  } else if (connected) {
+    stateText = `引擎状态：本地引擎已连接 · ${count} 个数据集`;
   } else if (count > 0) {
-    stateText = `数据状态：内置教学样本 · ${count} 个数据集${
+    stateText = `引擎状态：离线教学模式（内置样本） · ${count} 个数据集${
       meta?.generated_at ? ` · 生成于 ${meta.generated_at.slice(0, 10)}` : ''
     }`;
   } else {
-    stateText = '数据状态：未找到内置教学样本（web/data/sample_market_data.js）';
+    stateText = '引擎状态：离线教学模式 · 未找到内置教学样本（web/data/sample_market_data.js）';
   }
   if (ds) {
     const label = ds.symbol && ds.timeframe ? `${ds.symbol} ${ds.timeframe}` : ds.dataset_id || '';
     if (label) stateText += ` · 当前 ${label}`;
   }
   footer.textContent = stateText;
-  footer.title = connected ? '数值来自本地 Python 引擎' : '数值由浏览器离线 JS 引擎计算';
+  footer.title =
+    mode === 'tauri'
+      ? '数据由 Tauri 2 Rust 桌面引擎提供，模拟计算由本地 JS 引擎完成'
+      : connected
+        ? '数值来自本地 Python 引擎'
+        : '数值由浏览器离线 JS 引擎计算';
 }
 
 function handleActiveDataset(dataset) {

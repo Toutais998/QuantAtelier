@@ -26,6 +26,65 @@ const OFFLINE_PAPER_STATUS = {
   note: '离线教学模式：展示 Phase 2 规划状态，未连接本地守护进程。',
 };
 
+/** Resolve the Tauri 2 invoke bridge when running inside the desktop shell. */
+function getTauriInvoke() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const tauri = window.__TAURI__;
+    if (tauri && tauri.core && typeof tauri.core.invoke === 'function') {
+      return tauri.core.invoke.bind(tauri.core);
+    }
+    const internals = window.__TAURI_INTERNALS__;
+    if (internals && typeof internals.invoke === 'function') {
+      return internals.invoke.bind(internals);
+    }
+  } catch {
+    /* access to Tauri globals must never throw */
+  }
+  return null;
+}
+
+/** Normalize a Tauri rejection ({error:{code,message}} or string) into an API-style Error. */
+function normalizeTauriError(err, depth = 0) {
+  let source = err;
+  if (typeof source === 'string') {
+    const trimmed = source.trim();
+    if (trimmed.startsWith('{') && depth < 2) {
+      try {
+        source = JSON.parse(trimmed);
+      } catch {
+        /* keep original string */
+      }
+    }
+  }
+  let code = 'tauri_error';
+  let message = '';
+  let status;
+  if (source && typeof source === 'object') {
+    const envelope =
+      source.error && typeof source.error === 'object' ? source.error : source;
+    if (typeof envelope.code === 'string' && envelope.code) code = envelope.code;
+    if (typeof envelope.message === 'string' && envelope.message) {
+      message = envelope.message;
+    } else if (typeof source.message === 'string' && source.message) {
+      message = source.message;
+    } else if (typeof source.error === 'string' && source.error) {
+      message = source.error;
+    }
+    if (typeof source.status === 'number') status = source.status;
+    if (typeof envelope.status === 'number') status = envelope.status;
+  } else if (typeof source === 'string' && source) {
+    message = source;
+  }
+  if (!message) message = '桌面引擎调用失败，请稍后重试。';
+  const normalized = new Error(message);
+  normalized.code = code;
+  if (status !== undefined) normalized.status = status;
+  normalized.isApiError = true;
+  normalized.cause = err;
+  return normalized;
+}
+
 function notifyMode() {
   const info = getModeInfo();
   for (const fn of listeners) {
@@ -44,6 +103,10 @@ function setMode(mode, health = null, reason = '') {
 
 export function getMode() {
   return modeState.mode;
+}
+
+export function isEngineConnected() {
+  return modeState.mode === 'tauri' || modeState.mode === 'connected';
 }
 
 export function getModeInfo() {
@@ -167,6 +230,23 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
  * file:// or any probe failure => offline. Never throws.
  */
 export async function detectMode() {
+  // Desktop shell first: Tauri 2 Rust IPC exposes the same contract as /api/*.
+  try {
+    const invoke = getTauriInvoke();
+    if (invoke) {
+      try {
+        const health = await invoke('qa_health', {});
+        if (health && health.status === 'ok') {
+          setMode('tauri', health, 'tauri_ipc');
+          return getModeInfo();
+        }
+      } catch {
+        /* health failure falls through to the browser probe unchanged */
+      }
+    }
+  } catch {
+    /* ignore Tauri detection errors and fall through */
+  }
   try {
     const loc = typeof window !== 'undefined' ? window.location : null;
     if (loc && loc.protocol === 'file:') {
@@ -229,8 +309,41 @@ async function preloadEngineDatasets(summaries) {
   }
 }
 
+/** Preload Tauri dataset bodies that are not already present in sample/cache. */
+async function preloadTauriDatasets(summaries, invoke) {
+  const sample = sampleDatasetsMap();
+  for (const summary of summaries) {
+    const id = summary && summary.dataset_id;
+    if (!id || datasetCache.has(id)) continue;
+    const local = sample[id];
+    if (local && Array.isArray(local.bars) && local.bars.length > 0) continue;
+    try {
+      const body = await invoke('qa_get_dataset', { dataset_id: id });
+      if (body && Array.isArray(body.bars) && body.bars.length > 0) {
+        datasetCache.set(id, body);
+      }
+    } catch {
+      /* a single missing dataset must not break the dataset list */
+    }
+  }
+}
+
 /** List datasets from the engine when connected, otherwise from the sample. */
 export async function listDatasets() {
+  if (modeState.mode === 'tauri') {
+    try {
+      const invoke = getTauriInvoke();
+      if (!invoke) throw new Error('tauri invoke unavailable');
+      const payload = await invoke('qa_list_datasets', {});
+      if (!Array.isArray(payload?.datasets)) throw new Error('dataset list invalid');
+      await preloadTauriDatasets(payload.datasets, invoke);
+      return payload.datasets;
+    } catch {
+      // Desktop engine vanished mid-session: transparently fall back to offline sample.
+      setMode('offline', null, 'list_fallback');
+      return listOfflineDatasets();
+    }
+  }
   if (modeState.mode === 'connected') {
     try {
       const res = await fetchWithTimeout(
@@ -287,6 +400,10 @@ function offlineSimulate(request) {
 
 /** POST /api/simulate when connected, otherwise run the local JS simulator. */
 export async function postSimulate(request) {
+  if (modeState.mode === 'tauri') {
+    // Parity-verified JS simulator runs locally with zero IPC latency.
+    return offlineSimulate(request);
+  }
   if (modeState.mode === 'connected') {
     try {
       const res = await fetchWithTimeout(
@@ -315,11 +432,47 @@ export async function postSimulate(request) {
   return offlineSimulate(request);
 }
 
-/** POST /api/fetch — only available with the local engine. */
+/** POST /api/fetch — available with the local Python engine or Tauri desktop shell. */
 export async function postFetch(request) {
+  if (modeState.mode === 'tauri') {
+    const invoke = getTauriInvoke();
+    if (!invoke) {
+      throw normalizeTauriError({
+        code: 'tauri_unavailable',
+        message: '桌面引擎 IPC 不可用，请重新启动 QuantAtelier 桌面端。',
+      });
+    }
+    const req = request && typeof request === 'object' ? request : {};
+    let data;
+    try {
+      data = await invoke('qa_fetch_market', {
+        symbol: req.symbol,
+        timeframe: req.timeframe,
+        source: req.source,
+        limit: req.limit,
+      });
+    } catch (err) {
+      throw normalizeTauriError(err);
+    }
+    if (data && data.dataset && data.dataset.dataset_id) {
+      const fetchedId = data.dataset.dataset_id;
+      // Contract §11.2: fixtures win on duplicate dataset_id. Keep the canonical
+      // fixture body for simulation/reload resolution; only cache cache-only bodies.
+      const fixture = sampleDatasetsMap()[fetchedId];
+      const collidesWithFixture = Boolean(
+        fixture && Array.isArray(fixture.bars) && fixture.bars.length > 0,
+      );
+      if (!collidesWithFixture) {
+        datasetCache.set(fetchedId, data.dataset);
+      } else if (!datasetCache.has(fetchedId)) {
+        datasetCache.set(fetchedId, fixture);
+      }
+    }
+    return data;
+  }
   if (modeState.mode !== 'connected') {
     const err = new Error(
-      '离线教学模式无法获取最新数据：请先启动本地引擎（如 uv run python -m engine.server）并刷新页面。',
+      '离线教学模式无法获取最新数据：请先启动本地 Python 引擎（如 uv run python -m engine.server）并刷新页面，或使用已连接桌面引擎的 Tauri 桌面端。',
     );
     err.code = 'offline_mode';
     throw err;
@@ -343,6 +496,18 @@ export async function postFetch(request) {
 
 /** GET /api/paper/status with offline preview fallback. Never throws. */
 export async function getPaperStatus() {
+  if (modeState.mode === 'tauri') {
+    try {
+      const invoke = getTauriInvoke();
+      if (invoke) {
+        const payload = await invoke('qa_paper_status', {});
+        if (payload && typeof payload === 'object') return payload;
+      }
+    } catch {
+      /* fall through to offline preview */
+    }
+    return { ...OFFLINE_PAPER_STATUS };
+  }
   if (modeState.mode === 'connected') {
     try {
       const res = await fetchWithTimeout(
@@ -363,26 +528,18 @@ export async function getPaperStatus() {
 
 /**
  * ============================================================================
- * FUTURE TAURI 2 IPC STUB
+ * TAURI 2 IPC
  * ----------------------------------------------------------------------------
- * When QuantAtelier ships in the Phase 1 Tauri 2 desktop shell, replace the
- * stub body with `import { invoke } from '@tauri-apps/api/core'` (or use
- * window.__TAURI_INTERNALS__.invoke) so desktop commands share the same
- * request/response shapes as the /api/* bridge above. For now it is a safe,
- * clearly-marked no-op that never throws in the browser.
+ * Inside the desktop shell (window.__TAURI__.core.invoke or
+ * window.__TAURI_INTERNALS__.invoke) invoke the real command and return its raw
+ * result; errors propagate to the caller. In a plain browser the legacy stub
+ * object is returned so callers never crash.
  * ============================================================================
  */
 export async function invokeTauri(command, args = {}) {
-  try {
-    if (
-      typeof window !== 'undefined' &&
-      window.__TAURI_INTERNALS__ &&
-      typeof window.__TAURI_INTERNALS__.invoke === 'function'
-    ) {
-      return await window.__TAURI_INTERNALS__.invoke(command, args);
-    }
-  } catch (err) {
-    return { ok: false, stub: true, command, error: String(err?.message || err) };
+  const invoke = getTauriInvoke();
+  if (invoke) {
+    return invoke(command, args);
   }
   return {
     ok: false,
@@ -407,6 +564,7 @@ export default {
   getDataset,
   getMode,
   getModeInfo,
+  isEngineConnected,
   onModeChange,
   getSample,
   getSampleMeta,

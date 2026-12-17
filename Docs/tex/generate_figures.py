@@ -77,6 +77,10 @@ CJK_CANDIDATES = [
     "Heiti SC",
     "Songti SC",
     "PingFang SC",
+    "Microsoft YaHei",
+    "SimHei",
+    "SimSun",
+    "KaiTi",
 ]
 
 _FONT_NAME: str | None = None
@@ -85,7 +89,7 @@ _FONT_CMAP: dict[int, int] | None = None
 
 
 def configure_fonts() -> tuple[str, str]:
-    """Pick an explicit macOS CJK font with fallback validation."""
+    """Pick an explicit cross-platform CJK font with fallback validation."""
     global _FONT_NAME, _FONT_PATH, _FONT_CMAP
 
     probe = (

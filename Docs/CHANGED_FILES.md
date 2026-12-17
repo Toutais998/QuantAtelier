@@ -1,66 +1,72 @@
-# 变更文件清单（CHANGED FILES · 累计至第二迭代）
+# 第三迭代变更文件清单（CHANGED FILES）
 
-基线：Iteration 1 提交 `95c646d`。下表 `新` 表示第二迭代新增，`改` 表示第二迭代修改，`—` 表示迭代 1 已入库且本迭代未动。
+- 迭代：Iteration 3 — Windows 本地化 + 资金配置环形图 + 纯 Rust Tauri 2 桌面端
+- 基线：`eb89f29`（Iteration 2）
+- 说明：仅列出纳入 Git 的本迭代文件；`src-tauri/target/`、`src-tauri/gen/`、`data/cache/`、`.ai_handoff/`、`.venv/` 均被 `.gitignore` 忽略，不提交。
 
-## 根目录
+## 一、新增文件
 
-| 文件 | 状态 | 行数 | 说明 |
-|---|---|---|---|
-| `README.md` | 改 | 83 | 更新为第二迭代：图文 PDF 入口、总览/剧场/档案导览、实时抓取实测表（Binance/OKX 均可用及同名数据集说明）、`check_parity.sh` 与 `generate_figures.py` 命令 |
-| `AGENTS.md` | 改 | 232 | 英文契约更新：文档规范（`Docs/tex` 与 PDF、归档 md、LaTeX 中间产物忽略）、三机拓扑（Mac 具备 `gtimeout`/MacTeX/Chrome）、OOS 切分与剧场时间线规则、`/api/dataset/<id>`、Profile localStorage 键、插图/PDF 流水线、96 项验证门、新增已知陷阱（`agy-lock.py`、TeX 编译目录、剧场标签、实时抓取 ID 冲突） |
-| `File_Scan.md` | 改 | 586 | 重新生成：完整目录树（含 `scripts/`、`Docs/tex/`、`web/assets/`、4 个新 JS 模块）、入口命令、各模块符号/行号索引、CSS 分区、LaTeX 章节与插图函数索引、按任务快速定位 |
-| `.gitignore` | 改 | — | 追加 LaTeX 中间产物忽略（`*.aux`、`*.toc`、`*.out`、`*.fls`、`*.fdb_latexmk`、`*.synctex.gz`、`*.xdv`、`*.bbl`、`*.blg`） |
-| `pyproject.toml` / `uv.lock` / `.gitattributes` / `.env.example` | — | 28 | 迭代 1 建立，本迭代未改动 |
-
-## `Docs/`
-
-| 文件 | 状态 | 行数 | 说明 |
-|---|---|---|---|
-| `Docs/量化交易入门.pdf` | 新 | 27 页 | 编译产出的图文版讲义（第二版），1.16 MB，嵌入 6 张数据驱动插图 |
-| `Docs/tex/量化交易入门.tex` | 新 | 855 | XeLaTeX（`ctexart` + `tcolorbox` + `booktabs` + `hyperref`）7 章源码：封面、教学声明、目录、图表、公式、课表与练习 |
-| `Docs/tex/generate_figures.py` | 新 | 1,824 | 读真实 `data/fixtures/*.json` 与 `engine.simulator.simulate` 生成 6 张 PDF 插图与 2 个 GIF；macOS 中文字体自动探测、`axes.unicode_minus=False` |
-| `Docs/tex/assets/fig01_kline_orderbook.pdf` … `fig06_trade_storyboard.pdf` | 新 | 6 个 | K 线解剖与盘口滑点、跨周期 Fee Drag、趋势 vs 均值回归、期现套利与杠杆保证金、未来函数与样本内外过拟合、4 格交易故事板 |
-| `Docs/tex/assets/anim_trade_replay.gif`、`anim_fee_drag.gif` | 新 | 2 个 | 配套动画 GIF（0.71 MB / 0.83 MB） |
-| `Docs/量化交易入门.md` | 改 | 460 | 仅首行插入归档说明 blockquote（不再维护、后续可能删除、以 PDF/tex 为准），正文保留作纯文本备份 |
-| `Docs/CONTRACT.md` | 改 | 354 | 新增 §4.5 样本内/外切分规范（参数、窗口定义、交易归属、`overfit_flag`、告警、`extras.split` 恒在）、§7 告警补充、§10.1 实时抓取实测记录（Toutais-Mac，2026-12-17） |
-| `Docs/UI_SPEC_ITER2.md` | 新 | 104 | `agy` T04 产出的 Logo / 总览 / 双区导航 / `Toutais` 档案 / 交易回放剧场 / 4 步导览设计规范（英文） |
-| `Docs/HANDOFF_SUMMARY.md` | 改 | 105 | 第二迭代交接总结：交付概览、T01–T06 外部 CLI 熔断与降级审计表（与 `INDEX.md` 逐行一致）、T05/T06 审计修复闭环、Worker 记录、验证门结果、风险备注 |
-| `Docs/CHANGED_FILES.md` | 改 | — | 本文件（累计清单） |
-| `Docs/Next_Step.md` | 改 | — | 更新后续路线（Tauri 2 打包、`Toutais-Linux` 守护进程、实时数据集 ID 命名空间、剩余 P2 等） |
-
-## `engine/`、`tests/`、`scripts/`
-
-| 文件 | 状态 | 行数 | 说明 |
-|---|---|---|---|
-| `engine/simulator.py` | 改 | 1,416 | 新增 `split_ratio`（`dual_ma`/`bollinger`）：窗口收益/年化/最大回撤/夏普 helper、`_build_split()`、按 `entry_t` 的交易归属、`degradation_pct`/`overfit_flag`、`insufficient_split_data`/`overfit_suspected` 告警、全部策略 `extras.split` 恒在 |
-| `tests/test_simulator.py` | 改 | 1,337 | 新增 20 项 OOS 测试（手工核算窗口指标、交易归属、两触发条件与不触发、退化样本告警、禁用/`dca`/`funding_arb` 返回 `null`、范围校验、切分不改变 fills/equity）→ 合计 34 个测试函数 |
-| `engine/server.py` / `engine/fixture.py` / `engine/data_fetcher.py` / `tests/test_server.py` | — | 511 / 340 / 826 / 366 | 本迭代未改动（实时抓取两条链路实测即可用） |
-| `scripts/check_parity.sh` | 新 | 606 | 可执行 bash 一致性脚本：内置 Python 与 Node 运行器，递归比对完整结果对象（metrics / equity / drawdown / fills / trades / extras / 排序后 warnings），容差 2e-4，非零退出；覆盖 16 main + 3 edge + 11 validation + 6 OOS 用例 |
-
-## `web/`
-
-| 文件 | 状态 | 行数 | 说明 |
-|---|---|---|---|
-| `web/assets/favicon.svg` | 新 | — | 独立 favicon（也可作为未来 Tauri 2 图标源） |
-| `web/js/overview.js` | 新 | 309 | Stage 0 总览：剧场 Hero、4 项 KPI、四阶段学习路径卡、快捷入口、风控提示与编辑入口、目标阶段跳转文案 |
-| `web/js/theater.js` | 新 | 1,713 | 交易回放剧场引擎：rAF 循环与逐根插值、K 线渐进生长与均线/布林带叠加、`信号 T` 光环与 `T+1` 成交标记、浮动费用/滑点标注（边界钳制）、滚动 80 根视窗、同步权益曲线、HUD 余额/持仓、中文旁白、播放/单步/1x–8x/拖动/重置、暂停单步自停 overlay、leaving/visibility 停循环、reduced-motion |
-| `web/js/profile.js` | 新 | 801 | `Toutais` 量化档案：`localStorage` 键 `qa.profile.v1`/`qa.telemetry.v1`/`qa.tour.v1`；用户名与 4 色头像、5 项掌握度与等级、风险纪律（仓位/回撤/费率滑点）、学习统计；`recordVisitStage` 只记访问、`markStageMastery` 由真实交互触发；重置两步确认；`recordSimRun({countRun:false})` 启动不计数 |
-| `web/js/tour.js` | 新 | 509 | 4 步聚光导览：`scrollIntoView` 与可见性判定、切口与卡片避让、键盘 Esc/方向键/焦点管理、`qa.tour.v1` 持久化、可重复触发 |
-| `web/index.html` | 改 | 232 | 内联 SVG 标识（`brand-logo`）、favicon 链接、左上档案芯片 `#open-profile`、`#brand-home`、`#open-tour`、双区导航与 `#tab-stage-0`/`#stage-0`、`#app-error`、`#profile-root`/`#tour-root` |
-| `web/app.js` | 改 | 308 | 路由扩展为 0..4 且默认 0、启动错误可见兜底、页脚数据状态同步、剧场延后到模式/数据集就绪后启动、档案/导览/总览挂载 |
-| `web/styles.css` | 改 | 3,216 | 新增第二迭代分区（SVG 徽标、档案芯片、双区导航、总览、剧场、左侧档案抽屉、导览、阶段 2 切分对比、启动错误、指针触屏与 reduced-motion、响应式修正含 `.stage-split` 移动端顺序） |
-| `web/js/simulator.js` | 改 | 1,143 | JS 镜像契约 §4.5：窗口指标 helper、`buildSplit()`、校验、`extras.split` 恒在（含 `dca`/`funding_arb`/关闭为 `null`）、告警 |
-| `web/js/stages.js` | 改 | 2,701 | 阶段 1/2 标的与时间周期下拉（带 `<label for>`）；阶段 2 `split_ratio` 滑块、IS/OOS 对比卡、过拟合徽标、图表切分分界；阶段 4 风控读取档案阈值、动态执行风险提示、档案姓名联动；遥测仅用户交互计数 |
-| `web/js/charts.js` | 改 | 1,189 | 指针/触屏十字线（触摸抬手保持提示、外部点击/`pointercancel` 清除）、首尾柱内缩、`BasisChart` 刻度 bps 单位、提示除零守卫 |
-| `web/js/pedagogy.js` | 改 | 318 | 术语表补充、阶段 4 提示动态化（实时档案姓名与执行风险） |
-| `web/js/basics.js` | 改 | 576 | 抽屉打开时背景 `inert`/`aria-hidden`、蜡烛按钮 `aria-pressed` |
-| `web/js/{bridge,indicators,ui}.js` | — | 415 / 102 / 543 | 本迭代未改动（`bridge.js` 已在迭代 1 含 `/api/dataset/<id>` 预载与 Tauri 桩） |
-
-## `.ai_handoff/`（Git 忽略）
+### 1. 跨平台工具与 Tauri 2 桌面后端
 
 | 文件 | 说明 |
 |---|---|
-| `INDEX.md` | 遥测登记表：保留 T01–T03，追加 T04–T06（含 T05 熔断 `YES / TIMEOUT`） |
-| `T04_animation_ui_spec.md` | `agy` Logo/总览/剧场设计交接单（含 stdout 转写） |
-| `T05_ui_audit.md` | `agy` 第二迭代 UX 评审交接单（180 s 执行超时，17 行发现已转写 + 超时说明） |
-| `T06_logic_audit.md` | `codex` OOS 切分 / 剧场时间线 / 校验脚本只读审计（P0 0、P1 0、P2 2） |
+| `scripts/check_parity.py` | 跨平台（Windows/macOS/Linux）JS ↔ Python 一致性校验，36 组用例，容差 2e-4，退出码非零表示失败 |
+| `src-tauri/Cargo.toml` | Tauri 2 工程配置（包 `quantatelier`、库 `quantatelier_lib`、可执行名 `QuantAtelier`；reqwest rustls、tokio time） |
+| `src-tauri/Cargo.lock` | Rust 依赖锁定文件（纳入版本管理） |
+| `src-tauri/build.rs` | `tauri_build::build()` |
+| `src-tauri/tauri.conf.json` | 桌面配置：产品名、标识符 `com.toutais.quantatelier`、`frontendDist:"../web"`、窗口 `1360x860`/最小 `1024x680`、`withGlobalTauri:true`、图标列表 |
+| `src-tauri/capabilities/default.json` | 最小能力：仅 `core:default`，窗口 `main` |
+| `src-tauri/src/main.rs` | Windows release 子系统入口，调用 `quantatelier_lib::run()` |
+| `src-tauri/src/lib.rs` | Tauri Builder 注册 5 个 `qa_*` 命令 |
+| `src-tauri/src/commands.rs` | `qa_health`、`qa_list_datasets`、`qa_get_dataset`、`qa_fetch_market`（参数内校验）、`qa_paper_status` |
+| `src-tauri/src/storage.rs` | 数据目录解析、`dataset_id` 路径安全、fixture/cache 列表与优先级、缺口检测、canonicalize 越界拒绝 + 独占临时文件原子缓存写入 |
+| `src-tauri/src/fetcher.rs` | 校验与 bar 归一化、Binance/OKX K 线与资金费抓取、代理环境变量继承、超时/退避重试、fixture 切片与缓存 |
+| `src-tauri/icons/icon.ico`、`icon.icns`、`icon.png`、`32x32.png`、`128x128.png`、`128x128@2x.png` 等 | 由 `web/assets/favicon.svg` 经 `cargo tauri icon` 生成的全量图标（含 Square*/StoreLogo/移动端占位图标） |
+
+### 2. 网页资金环形图模块
+
+| 文件 | 说明 |
+|---|---|
+| `web/js/capital.js` | 4 分桶资金数学（`normalizeCapital`、`computeCapitalAllocation`、`buildDonutSlices`）与交互式 SVG 环形图（`createCapitalDonut`：空扇区守卫、超限红弧、图例按钮、键盘/读屏可访问性） |
+| `web/js/paper.js` | Stage 4 共享内存持仓仓库（`getPaperPositions`、`getMarginLocked`、`addPaperPosition`、`removePaperPosition`、`subscribePaper`） |
+
+## 二、修改文件
+
+### 1. 工程与文档
+
+| 文件 | 变更摘要 |
+|---|---|
+| `.gitignore` | 追加 `src-tauri/target/` 与 `src-tauri/gen/` 忽略规则 |
+| `README.md`（简体中文） | 增补 Windows/Tauri 2 快速开始、跨平台校验、资金配置功能与目录速览 |
+| `AGENTS.md`（英文） | 补充 `Toutais-PC` 仓库/兄弟仓库路径、PowerShell UTF-8 前缀、跨项目并发护栏、Tauri 2 架构/命令/构建/资产内嵌/缓存优先级契约、资金分桶与备用金护栏规则、受保护 LaTeX 只读规则、验证门命令与已知陷阱 |
+| `File_Scan.md`（英文） | 重写架构图、完整目录树、入口命令、`src-tauri/` 与新增 JS 模块行号索引、验证与快速查找表 |
+| `Docs/CONTRACT.md` | 新增 §11 Tauri 2 IPC 契约（三模式、命令与 JSON 结构、数据目录解析与路径安全、跨平台校验工具）；§9 增补 `capital.js`/`paper.js` |
+| `Docs/HANDOFF_SUMMARY.md`（简体中文） | 第三迭代交接总结、T01–T08 熔断审计表、T07/T08 发现与修复闭环、Worker 记录、验证门结果 |
+| `Docs/CHANGED_FILES.md`（简体中文） | 本文件 |
+| `Docs/Next_Step.md`（简体中文） | 后续事项清单 |
+| `Docs/tex/generate_figures.py` | 仅字体候选列表新增 Windows 中文字体（`Microsoft YaHei`/`SimHei`/`SimSun`/`KaiTi`）并更新 docstring；未运行、未触碰 `.tex`/`.pdf`/`assets/*` |
+
+### 2. 网页工作台
+
+| 文件 | 变更摘要 |
+|---|---|
+| `web/js/bridge.js` | 三模式检测（Tauri 优先 → HTTP 探测 → 离线）、`isEngineConnected()`、Tauri 命令封装（snake_case 参数、错误归一化）、数据集预载、本地 JS 模拟、抓取碰撞保持 fixture 优先 |
+| `web/js/profile.js` | `capital` 字段持久化与 `getCapitalSettings`/`setCapitalTotal`/`setReservePct`；档案抽屉新增「资金配置」区（总资金、备用金比例、范围提示、环形图）；订阅 `paper` 实时刷新；`open({focusId})` 支持定位 |
+| `web/js/overview.js` | 总览新增紧凑资金配置镜像卡（2 列布局：环形图 + 状态/规则侧栏），订阅档案与纸面持仓；「编辑资金配置」直接聚焦总资金输入 |
+| `web/js/stages.js` | Stage 4 持仓改用 `paper.js` 共享仓库；动态总资金作为仓位/基线/课表基准；票面 `#s4-available-capital` 实时显示可动用/总资金/备用金/持仓占用；`applyPaperOrder` 备用金保护拦截与可操作建议；`checkReserveRisk` 维护 `reserve-risk` 日志；Tauri 抓取启用与同名 fixture 碰撞提示；移除旧 `ping` 桩调用 |
+| `web/js/pedagogy.js` | Stage 4 提示适配三模式（桌面引擎/本地引擎/离线） |
+| `web/app.js` | 三模式徽标（`桌面引擎已连接`/`本地引擎已连接`/`离线教学模式`）与统一页脚（`引擎状态：…`）、版本号按需拼接、`isEngineConnected()` |
+| `web/styles.css` | 追加资金环形图/图例/超限告警/侵占弧/中心读数/档案控件/总览镜像 2 列/Stage 4 可动用资金样式与响应式、reduced-motion 规则；可访问性 focus 样式与空图例状态 |
+
+## 三、明确未改动 / 只读文件
+
+- `Docs/tex/量化交易入门.tex`、`Docs/量化交易入门.pdf`、`Docs/tex/assets/*`：**零改动**（用户手工编辑，保持原样）。
+- `engine/**`、`tests/**`、`web/js/simulator.js`、`web/data/sample_market_data.js`、`web/index.html`、`scripts/check_parity.sh`：未改动（36/36 一致性保持）。
+- `pyproject.toml`、`uv.lock`、`.env.example`、`.gitattributes`：未改动。
+
+## 四、运行时产物（不纳入 Git）
+
+- `src-tauri/target/release/QuantAtelier.exe`（12,028,416 字节，`.gitignore` 忽略）
+- `%USERPROFILE%\Desktop\QuantAtelier.lnk`（Windows 桌面快捷方式，仓库外用户请求产物）
+- `data/cache/*.json`（冒烟后已清理，`.gitignore` 忽略）
+- `.ai_handoff/`（`INDEX.md`、`T07_tauri_capital_audit.md`、`T08_desktop_ui_audit.md`；临时脚本已清理，`.gitignore` 忽略）

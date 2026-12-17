@@ -2,62 +2,83 @@
 
 Read this before grepping the repo: directory tree, entry points, symbol/line index. Line numbers drift as code
 changes; when a row looks stale, re-grep with `grep -n "<symbol>" <file>`. Rules live in `AGENTS.md`; numeric
-definitions in `Docs/CONTRACT.md`; Iteration-2 UI architecture in `Docs/UI_SPEC_ITER2.md`.
+definitions in `Docs/CONTRACT.md` (including §11 Tauri 2 IPC); Iteration-2 UI architecture in
+`Docs/UI_SPEC_ITER2.md`.
 
 ## 1. Architecture Overview
 
 ```
                  (offline / deterministic)                (live public REST: binance | okx)
             engine/fixture.py  ──►  data/fixtures/*.json  ◄── engine/data_fetcher.py ──► data/cache/*.json
-                    │                        │
-                    │                        ├─► GET /api/datasets, /api/dataset/<id>, /api/simulate, /api/fetch
-                    │                        │      (engine/server.py, stdlib ThreadingHTTPServer)
-                    ▼                        ▼
-        web/data/sample_market_data.js   engine/simulator.py (pure, next-bar-open fills + OOS split §4.5)
-        (window.QUANT_ATELIER_SAMPLE)            │
-                    │                            ▼
-                    │                    JSON {metrics, equity, drawdown, fills, trades, extras, warnings}
-                    ▼
+                    │                        │                        ▲
+                    │                        ├─► HTTP API /api/*      │ (same cache schema)
+                    │                        │   (engine/server.py)   │
+                    ▼                        ▼                        │
+        web/data/sample_market_data.js   engine/simulator.py    src-tauri/ (Tauri 2, pure Rust)
+        (window.QUANT_ATELIER_SAMPLE)            │             ├─ commands.rs (qa_health, qa_list_datasets,
+                    │                            │             │   qa_get_dataset, qa_fetch_market, qa_paper_status)
+                    │                            │             ├─ storage.rs (data dir, path safety, atomic cache)
+                    │                            │             └─ fetcher.rs (reqwest Binance/OKX + funding)
+                    ▼                            ▼                        │
         web/js/simulator.js  (JS mirror: identical formulas, validation, OOS split)
                     │
                     ▼
-        web/js/bridge.js  ── detection: 离线教学模式 (offline) vs 本地引擎已连接 (engine) + Tauri 2 stubs
+        web/js/bridge.js  ── three modes: 'tauri' (桌面引擎已连接) | 'connected' (本地引擎已连接) | 'offline' (离线教学模式)
                     │
+                    ├── Tauri IPC: invoke qa_* commands; postSimulate runs local JS simulator (zero Python runtime)
+                    ├── HTTP: /api/health, /api/datasets, /api/dataset/<id>, /api/simulate, /api/fetch, /api/paper/status
+                    └── Offline: bundled sample + JS mirror
                     ▼
-        web/app.js  ── stage 0 Overview (web/js/overview.js + web/js/theater.js Trade Replay Theater)
-                    ├── profile drawer (web/js/profile.js, localStorage qa.profile/telemetry/tour v1)
-                    ├── guided tour (web/js/tour.js)
-                    ├── stages 1–4 (web/js/stages.js + charts.js + ui.js + pedagogy.js)
-                    └── basics drawer (web/js/basics.js)
+        web/app.js  ── stage 0 Overview (overview.js + theater.js Trade Replay Theater + capital mirror donut)
+                    ├── profile drawer (profile.js: identity, 资金配置 donut, mastery, risk, telemetry)
+                    ├── capital logic + SVG donut (capital.js) + shared in-memory paper store (paper.js)
+                    ├── guided tour (tour.js)
+                    ├── stages 1–4 (stages.js + charts.js + ui.js + pedagogy.js); Stage 4 reserve guardrail
+                    └── basics drawer (basics.js)
    Docs/tex/generate_figures.py ──► Docs/tex/assets/fig01..06*.pdf + anim_*.gif ──► xelatex ──► Docs/量化交易入门.pdf
+   (Docs/tex/量化交易入门.tex and Docs/量化交易入门.pdf contain manual user edits — strictly read-only.)
 ```
 
 ## 2. Directory Tree
 
 ```
 QuantAtelier/
-├── README.md                         # Brief Simplified Chinese overview + quick start
+├── README.md                         # Brief Simplified Chinese overview + quick start (Python/HTTP/Tauri 2)
 ├── AGENTS.md                         # English engineering/collaboration contract
 ├── File_Scan.md                      # This file (English architecture + line index)
 ├── Docs/
-│   ├── 量化交易入门.pdf               # Compiled illustrated textbook (27 pages, second edition)
+│   ├── 量化交易入门.pdf               # Compiled illustrated textbook (27 pages, user-edited, protected)
 │   ├── 量化交易入门.md                 # Archived plain-text backup (banner at line 1, unmaintained)
 │   ├── tex/
-│   │   ├── 量化交易入门.tex            # XeLaTeX (ctexart + tcolorbox) source, 7 chapters
-│   │   ├── generate_figures.py       # matplotlib + pillow figure/GIF generator (reads real fixtures)
+│   │   ├── 量化交易入门.tex            # XeLaTeX source (user manual edits — DO NOT touch/recompile)
+│   │   ├── generate_figures.py       # matplotlib + pillow figure/GIF generator (macOS + Windows CJK fonts)
 │   │   └── assets/                   # fig01..fig06 PDFs + anim_trade_replay.gif + anim_fee_drag.gif
-│   ├── CONTRACT.md                   # Authoritative dataset/formula/OOS/metrics/API contract + §10.1 live fetch
+│   ├── CONTRACT.md                   # Dataset/formula/OOS/metrics/API contract (§8 HTTP, §11 Tauri IPC)
 │   ├── UI_SPEC.md                    # Base "Swiss Quant Ledger" UI spec (agy T01)
 │   ├── UI_SPEC_ITER2.md              # Logo / Overview / Profile / Theater / Tour spec (agy T04)
-│   ├── HANDOFF_SUMMARY.md            # Chinese handoff summary + circuit-breaker audit
+│   ├── HANDOFF_SUMMARY.md            # Chinese Iteration 3 handoff summary + circuit-breaker audit
 │   ├── CHANGED_FILES.md              # Chinese changed-file inventory
 │   └── Next_Step.md                  # Chinese follow-up backlog
 ├── scripts/
-│   └── check_parity.sh               # JS ↔ Python parity harness (36 cases, tolerance 2e-4)
+│   ├── check_parity.py               # Cross-platform (Win/macOS/Linux) JS ↔ Python parity harness (36 cases)
+│   └── check_parity.sh               # Unix twin of scripts/check_parity.py (36 cases, tolerance 2e-4)
+├── src-tauri/                        # Tauri 2 pure-Rust desktop shell (embeds ../web, zero Python runtime)
+│   ├── Cargo.toml / Cargo.lock       # package quantatelier, lib quantatelier_lib, bin QuantAtelier
+│   ├── build.rs                      # tauri_build::build()
+│   ├── tauri.conf.json               # productName QuantAtelier, identifier com.toutais.quantatelier, 1360x860
+│   ├── capabilities/default.json     # minimal capability: core:default for window "main"
+│   ├── icons/                        # generated from web/assets/favicon.svg (icon.ico, icon.icns, PNGs, mobile)
+│   ├── src/
+│   │   ├── main.rs                   # windows_subsystem release + quantatelier_lib::run()
+│   │   ├── lib.rs                    # Tauri builder + generate_handler![qa_* commands]
+│   │   ├── commands.rs               # qa_health, qa_list_datasets, qa_get_dataset, qa_fetch_market, qa_paper_status
+│   │   ├── storage.rs                # data dir resolution, path safety, list/load, atomic cache, gap detection
+│   │   └── fetcher.rs                # validation, bar normalization, Binance/OKX klines/funding, proxy/retry
+│   └── target/                       # git-ignored Cargo build output (release exe: target/release/QuantAtelier.exe)
 ├── data/
 │   ├── .gitkeep
 │   ├── fixtures/                     # 12 tracked fixtures (BTC/ETH/SOL × 15m/1h/4h/1d), 6,150 bars
-│   └── cache/                        # Git-ignored live fetch cache (data/cache/<dataset_id>.json)
+│   └── cache/                        # Git-ignored live fetch cache (Python + Rust both write here)
 ├── engine/
 │   ├── __init__.py                   # __version__ = "0.1.0"
 │   ├── fixture.py                    # Seeded synthetic market data + JS bundle generator
@@ -69,22 +90,24 @@ QuantAtelier/
 │   └── test_server.py                # 13 test functions
 ├── web/
 │   ├── index.html                    # Shell: profile chip, SVG logo, two-zone nav, stage-0..4 panels
-│   ├── styles.css                    # Tokens, layouts, theater, profile drawer, tour, responsive
-│   ├── app.js                        # Entry: stage routing 0..4, footer sync, tour wiring, error fallback
-│   ├── assets/favicon.svg            # Standalone favicon / future Tauri icon source
+│   ├── styles.css                    # Tokens, layouts, theater, profile drawer, capital donut, tour, responsive
+│   ├── app.js                        # Entry: stage routing 0..4, triple-mode badge/footer, tour wiring
+│   ├── assets/favicon.svg            # Standalone favicon + Tauri icon source
 │   ├── js/
-│   │   ├── bridge.js                 # Mode detection, dataset preload, simulate/fetch, Tauri stubs
+│   │   ├── bridge.js                 # Triple-mode detection + dataset preload + simulate/fetch/paper/Tauri IPC
 │   │   ├── simulator.js              # JS mirror of engine/simulator.py (incl. OOS split)
 │   │   ├── indicators.js             # sma / popStd(ddof=0) / bollinger / sampleStd(ddof=1)
 │   │   ├── charts.js                 # Price/Equity/Drawdown/Funding/Basis Canvas charts
 │   │   ├── basics.js                 # Stage 0 drawer: candle/spread/fees/slippage labs
 │   │   ├── ui.js                     # Formatters + builders + term popovers
-│   │   ├── pedagogy.js               # Glossary + dynamic "为什么" callouts (Stage 4 risk-aware)
-│   │   ├── profile.js                # Toutais Quant Profile drawer + mastery + telemetry (localStorage)
-│   │   ├── overview.js               # Stage 0 Overview dashboard (hero theater, KPIs, path cards)
+│   │   ├── pedagogy.js               # Glossary + dynamic "为什么" callouts (Stage 4 triple-mode/risk aware)
+│   │   ├── capital.js                # 4-bucket capital math + interactive SVG donut component
+│   │   ├── paper.js                  # Shared in-memory Stage 4 paper position store (margin locked)
+│   │   ├── profile.js                # Toutais Quant Profile drawer + capital settings/mastery/telemetry
+│   │   ├── overview.js               # Stage 0 Overview dashboard (hero theater, KPIs, capital mirror, path)
 │   │   ├── theater.js                # Trade Replay Theater engine (Canvas price + equity, rAF)
 │   │   ├── tour.js                   # 4-step spotlight guided tour
-│   │   └── stages.js                 # Stage 1–4 controllers
+│   │   └── stages.js                 # Stage 1–4 controllers (Stage 4 paper trading + reserve guardrail)
 │   └── data/sample_market_data.js    # Generated bundle: window.QUANT_ATELIER_SAMPLE (12 datasets)
 ├── pyproject.toml                    # uv project: zero runtime deps, dev pytest>=8, 3 console scripts
 ├── uv.lock
@@ -96,19 +119,25 @@ QuantAtelier/
 
 | Command | Purpose |
 |---|---|
-| `uv run python -m engine.server [--host 127.0.0.1] [--port 8787]` | Start local engine + static web bridge |
+| `uv run python -m engine.server [--host 127.0.0.1] [--port 8787]` | Start local Python engine + static web bridge |
 | `uv run quantatelier-server` | Same via console script |
 | `uv run python -m engine.fixture [--out data/fixtures] [--js web/data/sample_market_data.js] [--seed N]` | Regenerate deterministic fixtures + JS bundle |
 | `uv run python -m engine.data_fetcher --symbol ETHUSDT --timeframe 4h --limit 500 --source binance\|okx\|fixture` | Fetch live public klines/funding into `data/cache/` |
-| `uv run pytest -v` | Full test suite (96 tests) |
-| `bash scripts/check_parity.sh` | JS ↔ Python parity (36 cases; non-zero exit on mismatch) |
+| `uv run pytest -v` | Full Python test suite (96 tests) |
+| `uv run python scripts/check_parity.py` | Cross-platform JS ↔ Python parity (36 cases; non-zero exit on mismatch) |
+| `bash scripts/check_parity.sh` | Unix twin of parity harness |
 | `python3 -m http.server 8000 -d web` | Offline-only web app without the engine |
-| `uv run --with matplotlib --with pillow python Docs/tex/generate_figures.py` | Regenerate figures + GIFs |
-| `cd Docs/tex && /Library/TeX/texbin/xelatex 量化交易入门.tex` | Compile the illustrated PDF (≥ 2 passes) |
+| `cd src-tauri && cargo test` | Rust unit tests (29 pass, 2 live network tests ignored by default) |
+| `cd src-tauri && cargo test live_fetch_binance_smoke -- --ignored --nocapture` | Live Binance fetch smoke via Rust reqwest |
+| `cd src-tauri && cargo test live_fetch_okx_smoke -- --ignored --nocapture` | Live OKX fetch smoke via Rust reqwest |
+| `cd src-tauri && cargo tauri build --no-bundle` | Build release exe with embedded `web/` assets (`src-tauri/target/release/QuantAtelier.exe`) |
+| `src-tauri/target/release/QuantAtelier.exe` | Desktop app (or Windows shortcut `%USERPROFILE%\\Desktop\\QuantAtelier.lnk`) |
+| `uv run --with matplotlib --with pillow python Docs/tex/generate_figures.py` | Regenerate figures + GIFs (only when explicitly requested; existing assets protected) |
+| `cd Docs/tex && /Library/TeX/texbin/xelatex 量化交易入门.tex` | Compile illustrated PDF (manual `.tex`/`.pdf` currently protected — do not run) |
 
 ## 4. Symbol & Line Index
 
-### 4.1 `engine/simulator.py` (pure, no I/O)
+### 4.1 `engine/simulator.py` (pure, no I/O — unchanged since Iteration 2)
 
 | Symbol | Line |
 |---|---|
@@ -136,7 +165,7 @@ QuantAtelier/
 | `_build_split() — OOS split (§4.5)` | 1222 |
 | `simulate() — public entry` | 1325 |
 
-### 4.2 `engine/server.py` (stdlib HTTP bridge)
+### 4.2 `engine/server.py` (stdlib HTTP bridge — unchanged)
 
 | Symbol | Line |
 |---|---|
@@ -156,7 +185,7 @@ QuantAtelier/
 | `_route_get() / _route_post()` | 390 |
 | `main() — CLI` | 442 |
 
-### 4.3 `engine/fixture.py`
+### 4.3 `engine/fixture.py` (unchanged)
 
 | Symbol | Line |
 |---|---|
@@ -170,7 +199,7 @@ QuantAtelier/
 | `generate_all()` | 262 |
 | `main() — CLI` | 309 |
 
-### 4.4 `engine/data_fetcher.py`
+### 4.4 `engine/data_fetcher.py` (unchanged)
 
 | Symbol | Line |
 |---|---|
@@ -195,11 +224,25 @@ QuantAtelier/
 
 ### 4.5 `scripts/`
 
-| File | Lines |
+| File | Symbols / lines |
 |---|---|
-| `scripts/check_parity.sh` | 606 |
+| `scripts/check_parity.py` (659 lines) | `load_fixture` 66, `make_bars` 73, `make_dataset` 90, `request` 112, `build_payload` 133, `run_python_cases` 418, `run_node_cases` 438, `compare` 469, `compare_results` 525, `main` 605 |
+| `scripts/check_parity.sh` (606 lines) | Unix twin: same 36 cases (main 16 / edge 3 / validation 11 / OOS 6) |
 
-### 4.6 `web/index.html` landmarks
+### 4.6 `src-tauri/` (Tauri 2 pure-Rust backend)
+
+| File | Symbols / lines |
+|---|---|
+| `tauri.conf.json` | `productName: QuantAtelier`, `identifier: com.toutais.quantatelier`, `frontendDist: "../web"`, `withGlobalTauri: true`, window 1360x860 / min 1024x680 / decorations true / title `QuantAtelier 量化工坊` |
+| `capabilities/default.json` | capability `default`, window `main`, permissions `["core:default"]` |
+| `Cargo.toml` | lib `quantatelier_lib`, bin `QuantAtelier`; deps tauri 2, reqwest 0.12 (rustls native roots), tokio time, serde/serde_json |
+| `src/main.rs` (5) | release `windows_subsystem`, calls `quantatelier_lib::run()` |
+| `src/lib.rs` (22) | `run()` L11 registers 5 commands |
+| `src/commands.rs` (252) | `qa_health` 54, `qa_list_datasets` 77, `qa_get_dataset` 86, `parse_string_arg` 93, `qa_fetch_market` 110, `qa_paper_status` 126 |
+| `src/storage.rs` (1204) | `timeframe_ms` 35, `timeframe_rank` 43, `detect_missing_bars` 200, `gap_report` 235, `validate_dataset_id` 244, `resolve_data_dir_impl` 308, `resolve_data_dir` 337, `load_dataset` 366, `list_datasets` 482, `write_cache_json` (atomic, symlink-safe) 541 |
+| `src/fetcher.rs` (1422) | `normalize_symbol` 65, `validate_timeframe` 81, `validate_source` 92, `validate_limit` 103, `parse_limit_value` 114, `normalize_bars` 152, `bars_to_values` 206, `fetch_fixture` 264, `env_proxy_url` 332, `build_client` 351, `http_get_json` 382, `fetch_binance_klines` 446, `fetch_binance_funding` 529, `fetch_okx_klines` 627, `fetch_okx_funding` 739, `fetch_and_cache` 857, tests 927 (live tests: `live_fetch_binance_smoke`, `live_fetch_okx_smoke`, both `#[ignore]`) |
+
+### 4.7 `web/index.html` landmarks (213 lines, unchanged)
 
 | Element | Line |
 |---|---|
@@ -208,62 +251,61 @@ QuantAtelier/
 | `#mode-badge` | 57 |
 | `#open-tour` | 63 |
 | `#open-basics` | 69 |
-| `#tab-stage-0` | 84 |
-| `#tab-stage-1` | 97 |
-| `#tab-stage-2` | 110 |
-| `#tab-stage-3` | 123 |
-| `#tab-stage-4` | 138 |
-| `#stage-body` | 151 |
-| `#app-error` | 152 |
-| `#stage-0` | 155 |
-| `#stage-1` | 162 |
-| `#stage-2` | 170 |
-| `#stage-3` | 178 |
-| `#stage-4` | 186 |
+| `#tab-stage-0`..`#tab-stage-4` | 84 / 97 / 110 / 123 / 138 |
+| `#stage-body` / `#app-error` | 151 / 152 |
+| `#stage-0`..`#stage-4` | 155 / 162 / 170 / 178 / 186 |
 | `#footer-data` | 199 |
-| `#profile-root` | 203 |
-| `#basics-root` | 204 |
-| `#tour-root` | 205 |
-| `#toast-root` | 206 |
+| `#profile-root` / `#basics-root` / `#tour-root` / `#toast-root` | 203 / 204 / 205 / 206 |
 | inline SVG logo (`svg.brand-logo`) | 39 |
 | favicon link | 11 |
 | classic sample script | 213 |
 | app module entry | 214 |
 
-### 4.7 `web/app.js`
+### 4.8 `web/app.js` (329 lines)
 
 | Symbol | Line |
 |---|---|
-| `updateModeBadge()` | 56 |
-| `updateFooter()` | 70 |
-| `handleActiveDataset()` | 95 |
-| `selectInitialDataset()` | 102 |
-| `setActiveStage()` | 118 |
-| `wireNav()` | 156 |
-| `mountStages()` | 174 |
-| `showStartupError()` | 204 |
-| `bootstrap()` | 230 |
+| `updateModeBadge()` (tauri/connected/offline) | 57 |
+| `updateFooter()` | 83 |
+| `handleActiveDataset()` | 116 |
+| `selectInitialDataset()` | 123 |
+| `setActiveStage()` | 139 |
+| `wireNav()` | 177 |
+| `mountStages()` | 195 |
+| `showStartupError()` | 225 |
+| `bootstrap()` | 251 |
 
-### 4.8 `web/js/bridge.js`
+### 4.9 `web/js/bridge.js` (573 lines — triple-mode bridge)
 
 | Symbol | Line |
 |---|---|
-| `HEALTH_TIMEOUT_MS` | 7 |
-| `setMode()` | 40 |
-| `sampleDatasetsMap()` | 72 |
-| `listOfflineDatasets()` | 112 |
-| `detectMode()` | 169 |
-| `preloadEngineDatasets()` | 208 |
-| `listDatasets()` | 233 |
-| `getDataset()` | 256 |
-| `offlineSimulate()` | 275 |
-| `postSimulate()` | 289 |
-| `postFetch()` | 319 |
-| `getPaperStatus()` | 345 |
-| `invokeTauri() — Tauri 2 stub` | 375 |
-| `saveToTauri()` | 397 |
+| `getTauriInvoke()` | 30 |
+| `normalizeTauriError()` | 48 |
+| `getMode()` / `isEngineConnected()` / `getModeInfo()` | 104 / 108 / 112 |
+| `onModeChange()` | 116 |
+| `getSample()` / `getSampleMeta()` / `listOfflineDatasets()` | 123 / 149 / 175 |
+| `detectMode()` (Tauri-first, then `/api/health` probe) | 232 |
+| `preloadEngineDatasets()` / `preloadTauriDatasets()` | 288 / 313 |
+| `listDatasets()` | 332 |
+| `getDataset()` | 369 |
+| `postSimulate()` (Tauri → local JS simulator) | 402 |
+| `postFetch()` (Tauri `qa_fetch_market`; fixture-collision guard) | 436 |
+| `getPaperStatus()` | 498 |
+| `invokeTauri()` / `saveToTauri()` | 539 / 554 |
 
-### 4.9 `web/js/simulator.js`
+### 4.10 `web/js/capital.js` (622 lines) & `web/js/paper.js` (68 lines)
+
+| Symbol | Line |
+|---|---|
+| `DEFAULT_CAPITAL` / `CAPITAL_LIMITS` / `CAPITAL_SLICES` | 6 / 8 / 13 |
+| `normalizeCapital()` | 39 |
+| `computeCapitalAllocation()` | 59 |
+| `buildDonutSlices()` | 122 |
+| `createCapitalDonut()` (SVG donut, legend buttons, breach arc, a11y) | 213 |
+| `paper.js`: `getPaperPositions` / `getMarginLocked` | 20 / 25 |
+| `paper.js`: `nextPaperPositionId` / `addPaperPosition` / `removePaperPosition` / `subscribePaper` | 33 / 39 / 54 / 64 |
+
+### 4.11 `web/js/simulator.js` (1143 lines — unchanged formulas)
 
 | Symbol | Line |
 |---|---|
@@ -272,299 +314,112 @@ QuantAtelier/
 | `computeMetrics()` | 125 |
 | `extractBars()` | 261 |
 | `finishResponse()` | 297 |
-| `windowTotalReturnPct()` | 328 |
-| `windowCagrPct()` | 333 |
-| `windowMaxDrawdownPct()` | 349 |
-| `windowSharpe()` | 363 |
-| `equityReturns()` | 383 |
-| `buildSplit() — OOS split (§4.5)` | 392 |
-| `simulateDca()` | 470 |
-| `simulateDualMa()` | 603 |
-| `simulateBollinger()` | 711 |
-| `emptyFundingExtras()` | 833 |
-| `simulateFundingArb()` | 863 |
+| `windowTotalReturnPct()` / `windowCagrPct()` | 328 / 333 |
+| `windowMaxDrawdownPct()` / `windowSharpe()` | 349 / 363 |
+| `equityReturns()` / `buildSplit()` | 383 / 392 |
+| `simulateDca()` / `simulateDualMa()` / `simulateBollinger()` | 470 / 603 / 711 |
+| `emptyFundingExtras()` / `simulateFundingArb()` | 833 / 863 |
 | `simulate() — public entry` | 1099 |
 
-### 4.10 `web/js/indicators.js`
+### 4.12 `web/js/indicators.js` / `charts.js` (unchanged)
 
 | Symbol | Line |
 |---|---|
-| `barHours()` | 12 |
-| `sma()` | 20 |
-| `popStd()` | 36 |
-| `bollinger()` | 56 |
-| `maxDrawdown()` | 74 |
-| `sampleStd()` | 90 |
+| `indicators.js`: `barHours` / `sma` / `popStd` / `bollinger` / `maxDrawdown` / `sampleStd` | 12 / 20 / 36 / 56 / 74 / 90 |
+| `charts.js`: `PAD / COLORS` 9, `niceScale` 68, `seriesToValues` 128, `BaseChart` 271, `PriceChart` 558, `EquityChart` 803, `DrawdownChart` 924, `FundingChart` 1007, `BasisChart` 1086, factories 1152 |
 
-### 4.11 `web/js/charts.js`
+### 4.13 `web/js/stages.js` (2873 lines)
 
 | Symbol | Line |
 |---|---|
-| `PAD / COLORS` | 9 |
-| `niceScale()` | 68 |
-| `seriesToValues() — null-safe` | 128 |
-| `drawGridAndAxes()` | 153 |
-| `class BaseChart` | 271 |
-| `BaseChart.handlePointerDown/Up — touch crosshair` | 303 |
-| `class PriceChart` | 558 |
-| `class EquityChart` | 803 |
-| `class DrawdownChart` | 924 |
-| `class FundingChart` | 1007 |
-| `class BasisChart` | 1086 |
-| `factory exports (create*Chart, renderLegend)` | 1152 |
+| `CAPITAL / DEFAULT_FEE / DEFAULT_SLIP` | 61 |
+| `makePanel()` / `makeChartCard()` / `makeField()` / `makeToolbarSelect()` | 67 / 83 / 125 / 156 |
+| `createStage1()` | 239 |
+| `createStage2()` — dual-MA / Bollinger + OOS split UI | 586 |
+| `createStage3()` — funding arb | 1398 |
+| `createStage4()` — paper trading, shared `paper.js` store, reserve guardrail | 1956 |
+| `updateTicketCapital()` (`#s4-available-capital`) | 2309 |
+| `checkReserveRisk()` (`reserve-risk` keyed guardrail) | 2569 |
+| `applyPaperOrder()` (exposure + reserve interception, guidance log) | 2594 |
+| `updateFetchAvailability()` / `renderLessons()` | 2685 / 2705 |
 
-### 4.12 `web/js/stages.js`
+### 4.14 `web/js/overview.js` (385 lines — Stage 0)
 
 | Symbol | Line |
 |---|---|
-| `CAPITAL / DEFAULT_FEE / DEFAULT_SLIP` | 51 |
-| `makePanel()` | 57 |
-| `makeChartCard()` | 73 |
-| `makeField()` | 115 |
-| `makeToolbarSelect()` | 146 |
-| `createStage1() — DCA + symbol/timeframe selectors` | 229 |
-| `createStage2() — dual-MA / Bollinger + OOS split UI` | 576 |
-| `createStage3() — funding arb` | 1388 |
-| `createStage4() — paper trading + guardrails` | 1946 |
+| `initOverview()` | 66 |
+| Capital mirror panel (`#overview-capital-donut`, `#overview-capital-edit`, status/rules side) | 154 |
+| `renderCapital()` | 306 |
 
-### 4.13 `web/js/overview.js` (Stage 0)
+### 4.15 `web/js/profile.js` (985 lines — `Toutais` Quant Profile)
 
 | Symbol | Line |
 |---|---|
-| `createPanelHead()` | 46 |
-| `initOverview()` | 64 |
+| Storage keys / `AVATAR_COLORS` / `MASTERY_ITEMS` / `RISK_FIELDS` | 13 / 17 / 19 / 27 |
+| `DEFAULT_PROFILE` (includes `capital: {total:10000, reservePct:20}`) | 62 |
+| `getProfile()` / `getTelemetry()` | 196 / 200 |
+| `getCapitalSettings()` / `setCapitalTotal()` / `setReservePct()` | 204 / 208 / 221 |
+| `subscribeProfile()` / `subscribeTelemetry()` | 234 / 240 |
+| `setProfileName()` / `setAvatarColor()` / `setMastery()` / `setRisk()` | 246 / 254 / 263 / 272 |
+| `resetProfile()` / `resetTelemetry()` | 287 / 293 |
+| `recordSimRun()` / `recordReplayDone()` / `recordDataset()` / `recordVisitStage()` / `markStageMastery()` | 304 / 319 / 325 / 332 / 344 |
+| `masteryCount()` / `levelForCount()` | 374 / 379 |
+| `initProfile()` | 423 |
+| `资金配置` drawer section (`#profile-capital-total`, `#profile-reserve-pct`, `#profile-capital-donut`) | 509 |
+| `renderCapitalUI()` / `syncProfileUI()` | 777 / 817 |
 
-### 4.14 `web/js/theater.js` (Trade Replay Theater)
+### 4.16 `web/js/theater.js` / `web/js/tour.js` / `web/js/pedagogy.js` / `web/js/ui.js` / `web/js/basics.js`
 
-| Symbol | Line |
+| File | Key symbols / lines |
 |---|---|
-| `DATASET_ID / VIEW_BARS / SPEEDS` | 13 |
-| `PRESETS` | 19 |
-| `drawGridAndAxes()` | 262 |
-| `drawXAxis() — collision filter` | 296 |
-| `drawCandle()` | 325 |
-| `drawTag() / drawAnnotation() clamping` | 362 |
-| `export function createTheater()` | 417 |
-| `updateUI() — HUD readouts` | 794 |
-| `syncTriggers() — T signal + T+1 fill animations` | 821 |
-| `narrateForPosition() — Chinese captions` | 896 |
-| `render() — price + equity canvases` | 1214 |
-| `frame() — rAF loop` | 1265 |
-| `play() / pause() / step() / resetReplay()` | 1331 |
-| `event wiring + visibility observer` | 1586 |
-| `play()` | 1302 |
-| `pause()` | 1323 |
-| `step()` | 1348 |
+| `theater.js` (1713) | `createTheater` 417, `updateUI` 794, `syncTriggers` 821, `narrateForPosition` 896, `render` 1214, `frame` 1265, `play/pause/step/resetReplay` 1331/1323/1348, wiring 1586 |
+| `tour.js` (509) | `STEPS` 6, `initTour` 51 |
+| `pedagogy.js` (330) | `GLOSSARY` 4, `stage1Callouts` 70, `stage2Callouts` 106, `stage3Callouts` 170, `stage4Callouts` 245 (triple-mode aware) |
+| `ui.js` (543) | `fmtPct` 8, `fmtUsd` 14, `fmtBps` 24, `fmtNum` 30, `termButton` 67, `initTermTooltips` 157, `createMetricCard` 219, `createSliderRow` 262, `createCallout` 344, `createTable` 370, `createSegmented` 435, `createSwitch` 479, `showToast` 519 |
+| `basics.js` (576) | `initBasics` 453, labs: candle 24 / spread 139 / fee 229 / slippage 316 |
 
-### 4.15 `web/js/profile.js` (`Toutais` Quant Profile)
-
-| Symbol | Line |
-|---|---|
-| `clone()` | 72 |
-| `readJson()` | 76 |
-| `writeJson()` | 89 |
-| `clampNumber()` | 98 |
-| `normalizeName()` | 104 |
-| `normalizeProfile()` | 110 |
-| `normalizeTelemetry()` | 137 |
-| `normalizeTour()` | 152 |
-| `notifyProfile()` | 162 |
-| `notifyTelemetry()` | 174 |
-| `getProfile()` | 186 |
-| `getTelemetry()` | 190 |
-| `subscribeProfile()` | 194 |
-| `subscribeTelemetry()` | 200 |
-| `setProfileName()` | 206 |
-| `setAvatarColor()` | 214 |
-| `setMastery()` | 223 |
-| `setRisk()` | 232 |
-| `resetProfile()` | 247 |
-| `resetTelemetry()` | 253 |
-| `touchActive()` | 259 |
-| `recordSimRun()` | 264 |
-| `recordReplayDone()` | 279 |
-| `recordDataset()` | 285 |
-| `recordVisitStage()` | 292 |
-| `markStageMastery()` | 304 |
-| `recordBasicsVisit()` | 315 |
-| `loadTourState()` | 324 |
-| `saveTourState()` | 328 |
-| `masteryCount()` | 334 |
-| `levelForCount()` | 339 |
-| `backgroundLandmarks()` | 347 |
-| `setBackgroundInert()` | 354 |
-| `formatActiveAt()` | 368 |
-| `avatarLetter()` | 378 |
-| `initProfile()` | 383 |
-
-### 4.16 `web/js/tour.js` (Guided Tour)
-
-| Symbol | Line |
-|---|---|
-| `clamp()` | 29 |
-| `setBackgroundInert()` | 33 |
-| `initTour()` | 51 |
-| `STEPS (4-step copy)` | 6 |
-| `export function initTour()` | 51 |
-
-### 4.17 `web/js/ui.js`
-
-| Symbol | Line |
-|---|---|
-| `fmtPct()` | 8 |
-| `fmtUsd()` | 14 |
-| `fmtBps()` | 24 |
-| `fmtNum()` | 30 |
-| `fmtDateTime()` | 38 |
-| `debounce()` | 48 |
-| `termButton()` | 67 |
-| `escapeRegExp()` | 77 |
-| `richText()` | 82 |
-| `ensureTermPopover()` | 108 |
-| `positionTermPopover()` | 119 |
-| `showTerm()` | 138 |
-| `hideTerm()` | 148 |
-| `initTermTooltips()` | 157 |
-| `createBadge()` | 212 |
-| `createMetricCard()` | 219 |
-| `createSliderRow()` | 262 |
-| `createCallout()` | 344 |
-| `renderCallouts()` | 364 |
-| `createTable()` | 370 |
-| `createSegmented()` | 435 |
-| `createSwitch()` | 479 |
-| `showToast()` | 519 |
-| `createEmptyState()` | 538 |
-
-### 4.18 `web/js/basics.js`
-
-| Symbol | Line |
-|---|---|
-| `labShell()` | 7 |
-| `buildCandleLab()` | 24 |
-| `buildSpreadLab()` | 139 |
-| `buildFeeLab()` | 229 |
-| `buildSlippageLab()` | 316 |
-| `setBackgroundInert()` | 435 |
-| `initBasics()` | 453 |
-
-### 4.19 `web/js/pedagogy.js`
-
-| Symbol | Line |
-|---|---|
-| `GLOSSARY` | 4 |
-| `trendStrength()` | 60 |
-| `stage1Callouts()` | 70 |
-| `stage2Callouts()` | 106 |
-| `stage3Callouts()` | 170 |
-| `stage4Callouts() — profile risk aware` | 245 |
-
-### 4.20 `web/styles.css` sections
+### 4.17 `web/styles.css` sections (3709 lines)
 
 | Section | Line |
 |---|---|
-| Header | 115 |
-| Badges & buttons | 182 |
-| Stepper | 283 |
-| Stage shell & grid | 353 |
-| KPI cards | 405 |
-| Panels & cards | 500 |
-| Slider rows | 563 |
-| Callouts | 662 |
-| Tables | 714 |
-| Toolbar & segmented controls | 802 |
-| Charts | 866 |
-| Risk header (Stage 3) | 985 |
-| Switch | 1060 |
-| Forms (Stage 4) | 1120 |
-| Stage 4 paper / guardrails / roadmap | 1203 |
-| Terminology tooltips | 1401 |
-| Footer | 1441 |
-| Basics drawer | 1477 |
-| Lab 1 — candle anatomy | 1611 |
-| Lab 2 — order book | 1726 |
-| Lab 4 — slippage | 1848 |
-| Empty state, toast, noscript | 1923 |
-| Responsive breakpoints | 1988 |
-| Audit refinements (T03) | 2142 |
-| Iteration 2 — SVG brand, profile chip, two-zone nav | 2186 |
-| Overview dashboard | 2319 |
-| Trade Replay Theater | 2447 |
-| Profile slide-over drawer (left) | 2615 |
-| Guided Tour | 2862 |
-| Stage 2 split comparison | 2963 |
-| Startup error fallback | 3068 |
-| Pointer / touch chart interaction + reduced motion | 3083 |
-| Iteration 2 responsive | 3101 |
+| Header / Stage 4 paper & guardrails | 114 / 1202 |
+| Iteration 2 — SVG brand, profile chip, two-zone nav | 2185 |
+| Overview dashboard / Trade Replay Theater | 2318 / 2446 |
+| Profile slide-over drawer (left) / Guided Tour | 2614 / 2861 |
+| Stage 2 split comparison / Startup error / Iteration 2 responsive | 2962 / 3067 / 3100 |
+| **Capital allocation donut + profile/overview/ticket integration (Iteration 3)** | 3219 |
+| Capital responsive + reduced-motion rules | 3646–3709 |
 
-### 4.21 Textbook pipeline (`Docs/tex/`)
-
-`Docs/tex/量化交易入门.tex` sections:
-
-| Section | Line |
-|---|---|
-| `前言与免责声明` | 171 |
-| `加密市场微观结构` | 189 |
-| `现货与永续合约` | 192 |
-| `订单簿与买卖价差` | 218 |
-| `Maker 与 Taker 手续费` | 238 |
-| `滑点` | 250 |
-| `资金费率` | 281 |
-| `保证金、杠杆与强平机制` | 299 |
-| `量化如何赚钱：期望值、净收益与摩擦成本` | 332 |
-| `期望值公式` | 335 |
-| `毛收益与净收益` | 349 |
-| `摩擦成本如何吞噬短周期策略` | 355 |
-| `保护边际优势的三种方法` | 395 |
-| `四阶段渐进策略课程` | 404 |
-| `阶段一——基准与摩擦：定投（DCA Benchmark）` | 419 |
-| `阶段二——趋势 vs 震荡：双均线 CTA 与布林带均值回归` | 444 |
-| `阶段三——期现资金费率套利：Spot Long + Perp Short` | 484 |
-| `阶段四——从本地回测到模拟盘` | 527 |
-| `回测五大陷阱` | 593 |
-| `未来函数（Look-Ahead Bias）` | 598 |
-| `生存者偏差（Survivorship Bias）` | 613 |
-| `手续费与滑点低估` | 621 |
-| `参数过拟合（Overfitting）` | 629 |
-| `市场非平稳性（Non-Stationarity）` | 654 |
-| `学习路线图与资源` | 663 |
-| `推荐书籍` | 666 |
-| `课程与工具` | 674 |
-| `社区与数据源` | 683 |
-| `反诈骗提醒（再次强调）` | 691 |
-| `附录` | 702 |
-
-`Docs/tex/generate_figures.py` functions:
+### 4.18 Textbook pipeline (`Docs/tex/generate_figures.py`, 1802+ lines)
 
 | Function | Line |
 |---|---|
-| `configure_fonts()` | 87 |
-| `assert_no_missing_glyphs()` | 162 |
-| `save_pdf()` | 186 |
-| `load_dataset()` | 216 |
-| `run_sim()` | 221 |
-| `utc_naive()` | 241 |
-| `date_nums()` | 245 |
-| `equity_array()` | 249 |
-| `fill_fee_by_bar()` | 255 |
-| `apply_date_axis()` | 264 |
-| `plot_candles()` | 275 |
-| `legend_line()` | 327 |
-| `_window_max_drawdown_pct()` | 337 |
-| `_window_sharpe()` | 348 |
-| `_window_cagr_pct()` | 375 |
-| `compute_split_summary()` | 392 |
-| `make_fig01()` | 474 |
-| `make_fig02()` | 696 |
-| `make_fig03()` | 814 |
-| `make_fig04()` | 922 |
-| `make_fig05()` | 1086 |
-| `make_fig06()` | 1269 |
-| `signal_close_of()` | 1520 |
-| `_rgba_frame()` | 1529 |
-| `_save_gif()` | 1535 |
+| `CJK_CANDIDATES` (macOS fonts then Windows YaHei/SimHei/SimSun/KaiTi) | 74 |
+| `configure_fonts()` / `assert_no_missing_glyphs()` / `save_pdf()` | 91 / 166 / 190 |
+| `load_dataset()` / `run_sim()` / `utc_naive()` / `date_nums()` / `equity_array()` / `fill_fee_by_bar()` / `apply_date_axis()` | 220 / 225 / 245 / 249 / 253 / 259 / 268 |
+| `plot_candles()` / `legend_line()` | 279 / 331 |
+| OOS helpers `_window_max_drawdown_pct` 341, `_window_sharpe` 352, `_window_cagr_pct` 379, `compute_split_summary` 396 | — |
+| `make_fig01()`..`make_fig06()` | 478 / 700 / 818 / 926 / 1090 / 1273 |
+| `signal_close_of` / `_rgba_frame` / `_save_gif` | 1524 / 1533 / 1539 |
+| `make_anim_trade_replay()` / `make_anim_fee_drag()` / `main()` | 1572 / 1713 / 1802 |
 
-### 4.22 Tests
+`Docs/tex/量化交易入门.tex` sections (protected manual edit source): `前言与免责声明` 171, `加密市场微观结构` 189,
+`订单簿与买卖价差` 218, `Maker 与 Taker 手续费` 238, `滑点` 250, `资金费率` 281, `保证金、杠杆与强平机制` 299,
+`期望值、净收益与摩擦成本` 332, `四阶段渐进策略课程` 404, `DCA` 419, `双均线 / 布林带` 444, `资金费率套利` 484,
+`模拟盘` 527, `回测五大陷阱` 593, `学习路线图` 663, `附录` 702.
+
+### 4.19 `Docs/CONTRACT.md` sections (419 lines)
+
+| Section | Line |
+|---|---|
+| §1 Dataset Schema / §2 Simulation Request / §3 Anti-Cheat / §4 Strategy Formulas | 6 / 35 / 71 / 80 |
+| §5 Trades & Fills / §6 Metrics / §7 Simulation Response | 205 / 216 / 232 |
+| §8 HTTP API | 258 |
+| §9 `web/js/` Module Layout | 271 |
+| §10 Python Package Layout / §10.1 Live Fetch Verification | 290 / 307 |
+| **§11 Tauri 2 Desktop IPC Contract** (11.1 modes / 11.2 commands / 11.3 data dir & path safety / 11.4 parity tooling) | 358 (365 / 376 / 399 / 411) |
+
+### 4.20 Tests
 
 | File | Focus | Line count |
 |---|---|---|
@@ -575,12 +430,16 @@ QuantAtelier/
 
 | If you need to… | Open |
 |---|---|
-| Change a strategy formula, metric or OOS rule | `Docs/CONTRACT.md` → `engine/simulator.py` → `web/js/simulator.js` → `tests/test_simulator.py` → `bash scripts/check_parity.sh` |
+| Change a strategy formula, metric or OOS rule | `Docs/CONTRACT.md` §3–§7 → `engine/simulator.py` → `web/js/simulator.js` → `tests/test_simulator.py` → `uv run python scripts/check_parity.py` |
 | Add a fixture or timeframe | `engine/fixture.py` → regenerate → `Docs/CONTRACT.md` §1 |
-| Add an API endpoint | `engine/server.py` (`_route_get`/`_route_post`) → `tests/test_server.py` → `web/js/bridge.js` → CONTRACT §8 |
-| Change Overview / Profile / Tour / Theater | `Docs/UI_SPEC_ITER2.md` → `web/js/{overview,profile,tour,theater}.js` → `web/styles.css` §Iteration 2 (line ~2185+) |
+| Add an HTTP API endpoint | `engine/server.py` (`_route_get`/`_route_post`) → `tests/test_server.py` → `web/js/bridge.js` → CONTRACT §8 |
+| Add or change a Tauri IPC command | `src-tauri/src/commands.rs` + `lib.rs` → `commands.rs`/`fetcher.rs`/`storage.rs` tests → `web/js/bridge.js` → CONTRACT §11 |
+| Change Windows data-dir / cache safety | `src-tauri/src/storage.rs` (`resolve_data_dir`, `validate_dataset_id`, `write_cache_json`) |
+| Change Binance/OKX live fetch | Python: `engine/data_fetcher.py`; Rust: `src-tauri/src/fetcher.rs` (keep payload/validation parity) |
+| Change Capital Allocation / donut / reserve guardrail | `web/js/capital.js` → `web/js/paper.js` → `web/js/profile.js` → `web/js/overview.js` → `web/js/stages.js` (`applyPaperOrder`, `checkReserveRisk`) → `web/styles.css` §3219 |
+| Change Overview / Profile / Tour / Theater | `Docs/UI_SPEC_ITER2.md` → `web/js/{overview,profile,tour,theater}.js` → `web/styles.css` §2185+ |
 | Change replay animation or captions | `web/js/theater.js` (`syncTriggers`, `narrateForPosition`, `render`, `frame`) |
 | Change Stage 1–4 copy/sliders | `web/js/stages.js` + `web/js/pedagogy.js` |
 | Restyle base workbench | `Docs/UI_SPEC.md` → `web/styles.css` → `web/index.html` |
-| Edit textbook prose or figures | `Docs/量化交易入门.md` is archived → edit `Docs/tex/量化交易入门.tex` + `Docs/tex/generate_figures.py`, recompile PDF |
-| Add a desktop IPC command | `web/js/bridge.js` (`invokeTauri`) + `AGENTS.md` §5.4 |
+| Edit textbook prose or figures | `Docs/量化交易入门.md` is archived → only when explicitly asked: `Docs/tex/量化交易入门.tex` + `Docs/tex/generate_figures.py`, recompile PDF (currently protected manual edits) |
+| Rebuild desktop exe after web changes | `cd src-tauri && cargo tauri build --no-bundle` → `src-tauri/target/release/QuantAtelier.exe` |

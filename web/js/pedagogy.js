@@ -294,6 +294,21 @@ export function stage4Callouts({
     ? ` 最近一次拦截：${escapeHtml(String(lastDanger.text || '').slice(0, 90))}。`
     : '';
 
+  const engineConnected = mode === 'tauri' || mode === 'connected';
+  const statusLine = `模拟盘状态：${paperStatus?.phase || 'phase_2_planned'}，运行中：${
+    paperStatus?.running ? '是' : '否'
+  }，主机 ${paperStatus?.host || 'Toutais-Linux'}。`;
+  let modeTitle = '当前离线教学模式';
+  let modeHtml =
+    '当前页面通过内置教学样本计算，所有回测与图表都在浏览器本地完成；“获取最新数据”需要启动本地 Python 引擎（例如 uv run python -m engine.server）或使用已连接引擎的 Tauri 桌面端后才会启用。';
+  if (mode === 'tauri') {
+    modeTitle = '桌面引擎已连接';
+    modeHtml = `${statusLine}桌面引擎已连接：可以调用 Tauri 原生 qa_fetch_market 获取最新行情，或继续使用内置教学样本做离线回测。`;
+  } else if (mode === 'connected') {
+    modeTitle = '本地引擎已连接';
+    modeHtml = `${statusLine}可以调用 /api/fetch 获取最新行情，或继续使用内置教学样本做离线回测。`;
+  }
+
   const callouts = [
     {
       tone: riskTone,
@@ -306,12 +321,9 @@ export function stage4Callouts({
       html: `Phase 1 用 Tauri 2 把工作台打包到 Toutais-Mac 与 Toutais-PC，前端继续复用这套零打包 ES 模块，通过本地 <code>invoke()</code> IPC 读写缓存；Phase 2 把模拟盘守护进程放到 Toutais-Linux，独立运行并输出 <code>/api/paper/status</code>。Linux 侧限制在 2 vCPU / 2 GiB 以内，并且不在服务器上编译 Rust，避免把构建负担带上生产机。`,
     },
     {
-      tone: mode === 'connected' ? 'info' : 'warn',
-      title: mode === 'connected' ? '本地引擎已连接' : '当前离线教学模式',
-      html:
-        mode === 'connected'
-          ? `模拟盘状态：${paperStatus?.phase || 'phase_2_planned'}，运行中：${paperStatus?.running ? '是' : '否'}，主机 ${paperStatus?.host || 'Toutais-Linux'}。可以调用 /api/fetch 获取最新行情，或继续使用内置教学样本做离线回测。`
-          : '当前页面通过内置教学样本计算，所有回测与图表都在浏览器本地完成；“获取最新数据”需要启动本地引擎（例如 uv run python -m engine.server）后才会启用。',
+      tone: engineConnected ? 'info' : 'warn',
+      title: modeTitle,
+      html: modeHtml,
     },
   ];
   return callouts;

@@ -61,3 +61,7 @@ tmp/
 
 # Local agent scratch
 .pi/
+
+# Tauri 2 build artifacts
+src-tauri/target/
+src-tauri/gen/
