@@ -1,0 +1,1042 @@
+\documentclass[11pt,a4paper]{ctexart}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,decorations.pathreplacing}
+\usepackage{booktabs,longtable,array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{placeins}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+
+\hypersetup{pdftitle={概率、金融与量化 Brainteaser 精讲},pdfsubject={QuantAtelier 概率教程},pdfkeywords={概率,金融,量化,面试,Brainteaser}}
+
+\definecolor{acc}{HTML}{1D4ED8}
+\definecolor{okc}{HTML}{047857}
+\definecolor{warnc}{HTML}{B45309}
+\definecolor{trapc}{HTML}{B91C1C}
+\definecolor{viol}{HTML}{6D28D9}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\linespread{1.18}
+\setcounter{tocdepth}{1}
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\renewcommand{\arraystretch}{1.18}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray} QuantAtelier · 概率、金融与量化 Brainteaser 精讲}
+\fancyhead[R]{\small\color{gray}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\newcommand{\blk}[2]{\par\vspace{2pt}\noindent{\color{#1}\bfseries #2}\par\nobreak\vspace{-3pt}}
+\newcommand{\modhead}[1]{\clearpage\phantomsection\addcontentsline{toc}{section}{#1}\section*{#1}}
+\newcommand{\topichead}[2]{\phantomsection\addcontentsline{toc}{subsection}{#2}\subsection*{#1}}
+\newenvironment{trapbox}{\par\vspace{3pt}\noindent\begin{minipage}{\linewidth}\color{trapc}\rule{\linewidth}{0.5pt}\par\vspace{2pt}\small\color{black}}{\par\vspace{1pt}\color{trapc}\rule{\linewidth}{0.5pt}\end{minipage}\par\vspace{4pt}}
+\newcommand{\figph}[3]{\begin{figure}[htbp]\centering #1\caption{#2}\label{#3}\end{figure}}
+
+\begin{document}
+\begin{titlepage}
+\centering\vspace*{2.2cm}
+{\Huge\bfseries 概率、金融与量化 Brainteaser 精讲\par}
+\vspace{0.6cm}
+{\large 直觉优先的 5 模块教程 · 灵活题库 · 经典金融模型\par}
+\vspace{1.0cm}
+\begin{tabular}{@{}c@{\quad}c@{\quad}c@{\quad}c@{}}
+\textbf{5} 模块 & \textbf{20} 主题 & \textbf{28} 题目 & \textbf{10} 图示 \\
+\multicolumn{4}{c}{条件概率 · 数字特征 · 极限定理 · 随机过程 · 面试 Brainteaser} \\
+\end{tabular}
+\vfill
+{\small QuantAtelier · 与概率金融量化教程 \texttt{probability\_finance\_tutorial.html} 同源同构\par}
+\end{titlepage}
+\tableofcontents
+\clearpage
+\section*{使用说明}
+每个主题固定四段：\textbf{核心直觉（恰好 3 句）}、\textbf{关键公式}、\textbf{金融映射}、\textbf{陷阱/要点}；模块五题库每题固定四层：题干、\textbf{直觉陷阱}、提示、分步解答，并尽量配一张图示。取材自 Blitzstein \& Hwang（Stat 110）的故事化直觉、Sheldon Ross 的体系感、Xinfeng Zhou《Green Book》/ Timothy Crack《Heard on the Street》/ Mosteller 的灵活题库、Shreve 与 Hull 的金融模型、Taleb 与 Poundstone 的肥尾与 Kelly 视角，以及张宇 / 汤家凤风格的考研陷阱题；教材目录骨架取自《概率论与随机过程》（北京邮电大学数学系概率教学组）。本文档仅供学习使用，不构成投资建议。
+\section*{教材目录对照：北邮《概率论与随机过程》（321 页，11 章）}
+下表提取自原书书签目录，并标注它对应本教程的哪个模块；教材没有覆盖的鞅、极大似然估计、假设检验与面试题，由本教程补齐。
+\begin{longtable}{@{}p{0.24\linewidth}p{0.58\linewidth}p{0.10\linewidth}@{}}
+\toprule 章节 & 原书小节 & 对应模块 \\ \midrule \endhead
+第1章 概率论的基本概念 & 1.1 随机事件及其运算；1.2 事件的概率及其性质；1.3 条件概率；1.4 事件的独立性 & M1 \\
+第2章 随机变量及其分布 & 2.1 随机变量及其分布函数；2.2 离散型随机变量；2.3 连续型随机变量；2.4 随机变量函数的分布 & M2 \\
+第3章 多维随机变量及其分布 & 3.1 二维随机变量及其分布；3.2 边缘分布与随机变量的独立性；3.3 条件分布；3.4 两个随机变量函数的分布；3.5 n维随机变量 & M2 \\
+第4章 随机变量的数字特征 & 4.1 数学期望；4.2 方差和矩；4.3 协方差与相关系数；4.4 特征函数 & M2 \\
+第5章 大数定律与中心极限定理 & 5.1 大数定律；5.2 中心极限定理 & M3 \\
+第6章 随机过程的概念及其统计特性 & 6.1 随机过程的概念；6.2 随机过程的有限维分布和数字特征；6.3 几类重要的随机过程 & M4 \\
+第7章 泊松过程 & 7.1 泊松过程的定义；7.2 泊松过程的发生时刻和计数的条件分布；7.3 泊松过程的推广；7.4 过程的稀释和叠加 & M4 \\
+第8章 平稳过程 & 8.1 平稳过程的概念；8.2 平稳过程及其数字特征；8.3 联合平稳过程和互相关函数；8.4 随机分析；8.5 平稳过程的遍历性 & M4 \\
+第9章 平稳过程的谱分析 & 9.1 随机过程的功率谱密度；9.2 平稳过程功率谱密度的性质；9.3 联合平稳过程的互谱密度；9.4 线性系统对平稳过程的响应 & M4 \\
+第10章 离散时间马尔可夫链 & 10.1 马尔可夫链的概念及转移概率；10.2 马尔可夫链的状态分类；10.3 状态空间的分解和不可约闭集；10.4 平稳分布 & M4 \\
+第11章 连续时间马尔可夫链 & 11.1 连续时间马尔可夫链的概念；11.2 转移概率函数pij（t）的性质与有限维分布；11.3 连续时间马尔可夫链的状态分类简介及例子 & M4 \\
+\bottomrule\end{longtable}
+\FloatBarrier
+\modhead{模块一：概率与条件概率（贝叶斯与陷阱）}
+概率不是套公式，而是对“信息如何改变可能性”的建模。先抓住条件、基率与信息生成机制，再谈信号和胜率。
+\topichead{M1-1\quad 条件概率、乘法与全概率公式}{M1-1 条件概率、乘法与全概率公式}
+\blk{acc}{核心直觉（3 句）}条件概率把样本空间缩小到已知事件 B 之内，分母从全集变成 P(B)，衡量 B 发生后再看 A 的概率。乘法公式把联合概率拆成“先 B 后 A”的链式乘积，全概率公式则按互斥完备的情形把复杂事件切开加权。三者是同一件事：先定义信息，再分割情形，最后把权重乘回去。
+\blk{okc}{关键公式}
+\[
+P(A\mid B)=\frac{P(A\cap B)}{P(B)},\qquad P(A\cap B)=P(B)P(A\mid B),\qquad P(A)=\sum_i P(A\mid B_i)P(B_i)
+\]
+\blk{acc}{金融映射}用“牛/熊/震荡”作为互斥状态加权各类信号的胜率，或在给定已突破、已放量的条件下重估上涨概率；不先划分状态就直接平均，相当于混用了不同样本空间。
+\blk{trapc}{陷阱 · 要点}条件概率不是把两个概率相乘；只有链式分解到正确条件、全概率划分互斥且完备时，乘法和加权才成立，且 $P(A\mid B)\ne P(B\mid A)$。
+\topichead{M1-2\quad 贝叶斯公式与基率忽视：假阳性、信号过滤与胜率更新}{M1-2 贝叶斯公式与基率忽视:假阳性、信号过滤与胜率更新}
+\blk{acc}{核心直觉（3 句）}贝叶斯公式把先验概率与证据似然结合成后验概率，基率忽视则是只盯检测准确率、忘记事件本身有多罕见。罕见病筛查里，即使灵敏度与特异度都达 95\%，阳性者仍可能大多是假阳性。交易信号同理：先验胜率低时，高灵敏度不等于高精确率，必须同时看假阳性率与信号触发频率。
+\blk{okc}{关键公式}
+\[
+P(D\mid +)=\frac{P(+\mid D)P(D)}{P(+\mid D)P(D)+P(+\mid\neg D)P(\neg D)}
+\]
+\blk{viol}{数值例}患病率 1\%、灵敏度 95\%、特异度 95\% 时，$P(D\mid +)=\frac{0.95\times0.01}{0.95\times0.01+0.05\times0.99}\approx16.1\%$；10000 人中约 95 个真阳性、495 个假阳性。
+\blk{acc}{金融映射}策略信号的精确率就是信号触发后盈利的后验概率 $P(E\mid S)$（E 为盈利、S 为信号）；信用筛查、欺诈检测与因子过滤都要用先验违约率或事件频率和假阳性率更新，而不是只看召回率或准确率。
+\blk{trapc}{陷阱 · 要点}混淆 $P(+\mid D)$ 与 $P(D\mid +)$，或用“准确率 95\%”宣传策略却隐瞒低基率与高假阳性；必须同时报告先验、灵敏度和特异度，并区分训练集选择偏差与实时触发频率。
+\figph{\begin{tikzpicture}[>=Stealth,
+  bx/.style={draw, rounded corners=3pt, font=\small, inner sep=4pt}]
+  \node[bx] (R) at (0,0) {总体 $10^4$};
+  \node[bx, blue] (D) at (2.2,1.1) {患病 $D$ (100)};
+  \node[bx] (ND) at (2.2,-1.1) {健康 $\bar D$ (9900)};
+  \node[bx, teal, fill=teal!12] (TP) at (5.3,1.7) {真阳 $+$：95};
+  \node[bx, gray] (FN) at (5.3,0.55) {假阴 $-$：5};
+  \node[bx, red, fill=red!12] (FP) at (5.3,-0.55) {假阳 $+$：495};
+  \node[bx, gray] (TN) at (5.3,-1.7) {真阴 $-$：9405};
+  \draw[->, blue] (R) -- node[above left]{\small 1\%} (D);
+  \draw[->] (R) -- node[below left]{\small 99\%} (ND);
+  \draw[->, teal] (D) -- node[above]{\small 95\%} (TP);
+  \draw[->, gray] (D) -- node[below]{\small 5\%} (FN);
+  \draw[->, red] (ND) -- node[above]{\small 5\%} (FP);
+  \draw[->, gray] (ND) -- node[below]{\small 95\%} (TN);
+  \node[bx, orange!85!black, fill=orange!10, align=center] (P) at (8.4,0.55)
+    {\textbf{后验} $P(D|+)$\\$\frac{95}{95+495}\approx\mathbf{16.1\%}$};
+  \draw[->, dashed, teal] (TP.east) -- (P.north west);
+  \draw[->, dashed, red] (FP.east) -- (P.south west);
+\end{tikzpicture}}{两阶段贝叶斯概率树：后验 95/(95+495) \ensuremath{\approx} 16.1\%}{fig:M1-2-bayes-tree}
+\topichead{M1-3\quad 独立性与条件独立：联合、边际与条件化陷阱}{M1-3 独立性与条件独立:联合、边际与条件化陷阱}
+\blk{acc}{核心直觉（3 句）}独立要求联合概率等于边际概率之积，条件独立是在给定 C 后满足乘积关系。两者不能互推：给定共同因子后条件独立的两资产，边际上仍会因共同因子而相关；独立事件条件化到某个选择结果后也可能变相关。真正要检查的是条件化如何改变样本空间与生成机制，而非只看联合或边际。
+\blk{okc}{关键公式}
+\[
+P(A\cap B)=P(A)P(B),\qquad P(A\cap B\mid C)=P(A\mid C)P(B\mid C)
+\]
+\blk{acc}{金融映射}因子模型常假设“给定市场因子后个股违约或收益条件独立”，但系统性冲击一来，无条件相关性骤升、分散化失效；宏观状态、波动率状态与信用周期都是共同条件变量。
+\blk{trapc}{陷阱 · 要点}把条件独立当作无条件独立会低估危机中的违约聚集与尾部相关，把无条件独立当作条件独立则会忽视选择偏差、伯克森悖论和共同原因，且零相关只排除线性关系、不等于独立。
+\topichead{M1-4\quad 考研经典陷阱：三门问题与三囚问题}{M1-4 考研经典陷阱:三门问题与三囚问题}
+\blk{acc}{核心直觉（3 句）}三门问题中主持人知道车在哪且必开一扇羊门（多门可选时随机），“开门”不是独立随机信息，换门胜率从 1/3 升到 2/3。三囚问题中狱卒必报一个被处决者（并列时随机），“报 B”未提高 A 的 1/3，而是把 B 的概率转给 C。两题关键都不是表面二选一，而是信息规则如何生成你看到的条件事件。
+\blk{okc}{关键公式}
+{\small\[
+P(\text{switch}\mid\text{host opens goat})=2/3,\qquad P(A\mid\text{guard names }B)=1/3,\quad P(C\mid\text{guard names }B)=2/3
+\]}
+\blk{acc}{金融映射}选择性披露、研报只报利好、做市商根据订单流判断知情交易者，都在玩“主持人开门”的游戏：观察到的条件事件不是随机样本，信号频率本身包含信息生成者的策略。
+\blk{trapc}{陷阱 · 要点}忽略信息提供者的策略而把“开门、报名字、上新闻”当随机事件；在三囚问题中误以为 A 变成 1/2，或在三门问题中误以为两扇未开门各 1/2，都是没有按原条件事件重算概率。
+\topichead{M1-5\quad 信息不对称与逆向选择：柠檬市场、信贷与做市}{M1-5 信息不对称与逆向选择:柠檬市场、信贷与做市}
+\blk{acc}{核心直觉（3 句）}逆向选择发生在交易之前，卖方、借款人或被保险人比买方更清楚资产质量或风险。买方只能按平均质量出价，高质量资产因价格低于自身价值而退出，留下“柠檬”并进一步压低价格。最终劣币驱逐良币，市场可能萎缩，只能靠信号、担保、审计与声誉机制维持交易。
+\blk{okc}{关键公式}
+\[
+P_{\text{offer}}=E[V\mid\text{trade}],\qquad E[V\mid\text{trade}]\le E[V]
+\]
+\blk{acc}{金融映射}信贷市场提高利率会筛选出更高风险的借款人，导致信贷配给；保险市场高风险者更愿投保，做市商面对知情订单流被迫扩大价差，IPO 或并购中则表现为赢家诅咒。
+\blk{trapc}{陷阱 · 要点}逆向选择是交易前的隐藏类型，道德风险是交易后的隐藏行动；只按平均风险定统一价格会驱逐好客户，模型里若忽略“谁选择交易”就会系统性高估资产质量。
+\blk{gray}{参考}Stat 110 视角（Blitzstein \& Hwang）；Green Book（Xinfeng Zhou）。
+\FloatBarrier
+\modhead{模块二：随机变量、数字特征与肥尾风险}
+期望、方差、协方差与分布尾部决定风险的真实形状。先分清平均值、波动尺度与极端尾部，再谈年化夏普和肥尾。
+\topichead{M2-1\quad 期望与线性性：无需独立性}{M2-1 期望与线性性:无需独立性}
+\blk{acc}{核心直觉（3 句）}期望是随机变量按概率加权的平均值，线性性说明和的期望等于期望的和。$E[aX+bY]=aE[X]+bE[Y]$ 对任意随机变量成立，不需要 X 与 Y 独立，也不要求同分布。独立性只在计算乘积的期望或方差直接相加时才需要，不能因为线性性成立就顺手拆乘积或拆方差。
+\blk{okc}{关键公式}
+\[
+E\!\left[\sum_i w_iX_i\right]=\sum_iw_iE[X_i],\qquad E[XY]=E[X]E[Y]\quad(X\perp Y)
+\]
+\blk{acc}{金融映射}组合的预期收益等于各资产权重乘预期收益之和，即使资产高度相关、对冲或非线性成本共存也成立；但“预期收益可加”不代表风险可加，更不能推出正期望策略无风险。
+\blk{trapc}{陷阱 · 要点}误以为线性性需要独立性；把 $E[XY]=E[X]E[Y]$ 或 $\operatorname{Var}(X+Y)=\operatorname{Var}(X)+\operatorname{Var}(Y)$ 当无条件恒等式，或在相关资产、期权非线性收益上直接套用。
+\topichead{M2-2\quad 方差、协方差与相关系数}{M2-2 方差、协方差与相关系数}
+\blk{acc}{核心直觉（3 句）}方差是偏离均值的平方的期望，衡量收益的波动大小；协方差捕捉两个变量同向或反向变动的程度。相关系数把协方差除以两个标准差，标准化到 $[-1,1]$，让不同量纲的资产可以比较联动性。组合方差由权重、各自方差与两两协方差共同决定，负相关或低相关资产才能提供真正的分散化。
+\blk{okc}{关键公式}
+{\small\[
+\rho_{XY}=\frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}\in[-1,1],\qquad \operatorname{Var}(X+Y)=\sigma_X^2+\sigma_Y^2+2\rho_{XY}\sigma_X\sigma_Y
+\]}
+\blk{acc}{金融映射}两资产组合波动为 $\sigma_p^2=w^2\sigma_1^2+(1-w)^2\sigma_2^2+2w(1-w)\rho\sigma_1\sigma_2$，最小方差对冲与风险平价都依赖相关结构；危机中相关性上升会使看似分散的组合同时回撤。
+\blk{trapc}{陷阱 · 要点}$\rho=0$ 只表示没有线性相关，不代表独立；相关系数对异常值和尾部敏感，且方差不能跨资产无条件相加，忽略协方差会低估组合风险，忽略尾部相关会低估崩盘风险。
+\topichead{M2-3\quad 总体标准差 vs 样本标准差：ddof、贝塞尔校正与 n\ensuremath{-}1}{M2-3 总体标准差 vs 样本标准差:ddof、贝塞尔校正与 n-1}
+\blk{acc}{核心直觉（3 句）}总体标准差用全部 N 个观测对真实均值 $\mu$ 求平均，分母是 N（ddof=0）；样本标准差用样本均值 $\bar x$ 代替 $\mu$，分母改为 n\ensuremath{-}1（ddof=1）。之所以除以 n\ensuremath{-}1，是因为样本均值已经用掉一个自由度，$\sum(x_i-\bar x)=0$，用 n 作分母会系统性低估 $\sigma^2$。这就是贝塞尔校正：在独立同分布抽样下 $E[s^2]=\sigma^2$，而正态 MLE 的 $\hat\sigma^2$（分母 n）是有偏的。
+\blk{okc}{关键公式}
+{\small\[
+s^2=\frac{1}{n-1}\sum_{i=1}^n(X_i-\bar X)^2,\qquad E[s^2]=\sigma^2,\qquad \hat\sigma^2_{\mathrm{MLE}}=\frac{1}{n}\sum_{i=1}^n(X_i-\bar X)^2
+\]}
+\blk{acc}{金融映射}numpy 的 \texttt{std} 默认 ddof=0，而 pandas 的 \texttt{.std()} 默认 ddof=1；回测中只有 12 个月收益时用 ddof=0 会低估月波动，年化后进一步放大偏差，研究代码必须显式统一。
+\blk{trapc}{陷阱 · 要点}混淆 ddof 与样本量，把样本标准差当总体参数；n\ensuremath{-}1 校正只保证 $s^2$ 无偏，不代表 $s$ 无偏，且时间序列自相关或非随机样本下还要用 Newey-West 或块自助法。
+\topichead{M2-4\quad 夏普比率年化：sqrt(N)、独立同分布假设与波动率聚集}{M2-4 夏普比率年化:sqrt(N)、独立同分布假设与波动率聚集}
+\blk{acc}{核心直觉（3 句）}夏普比率是单位波动的超额收益；独立同分布下，N 期均值按 N 增长、标准差按 $\sqrt N$ 增长，年化夏普即单期夏普乘 $\sqrt N$（月度乘 $\sqrt{12}$，日度乘 $\sqrt{252}$）。对数收益可加：$r_{t\to t+N}=\sum\ln(1+R_t)$，多期方差为 N 倍单期方差需独立同分布（或至少无自相关）。正自相关或波动率聚集会抬高长期方差，使 $\sqrt N$ 法则高估年化夏普、低估长期风险。
+\blk{okc}{关键公式}
+{\small\[
+\mathrm{SR}_N=\sqrt N\,\mathrm{SR}_1\ \ (\text{i.i.d.}),\qquad \operatorname{Var}\!\Big(\sum_{t=1}^N r_t\Big)=N\sigma^2+2\sum_{k=1}^{N-1}(N-k)\gamma_k
+\]}
+\blk{acc}{金融映射}对冲基金月频 SR 乘 $\sqrt{12}$、日频乘 $\sqrt{252}$ 只适用于独立同分布；流动性差、收益平滑的资产常有正自相关，会虚增夏普，波动率聚集与状态切换则要求用 EWMA、GARCH 或实现波动率而非常数 $\sqrt{252}$。
+\blk{trapc}{陷阱 · 要点}把 $\sqrt N$ 当年化定律而非独立同分布推论；忽略自相关、波动率聚集、肥尾与样本量偏差（小样本 SR 高估），只用夏普不看最大回撤、偏度或尾部，会把平稳小波动误当低风险。
+\topichead{M2-5\quad 正态分布 vs Student-t：峰度、肥尾与四阶矩}{M2-5 正态分布 vs Student-t:峰度、肥尾与四阶矩}
+\blk{acc}{核心直觉（3 句）}正态分布由均值和方差刻画，偏度、超额峰度均为 0，尾部按指数衰减；Student-t 对称但尾部呈幂律，自由度 $\nu$ 越小，极端值越常见。t 的方差仅在 $\nu>2$ 时有限，四阶矩仅在 $\nu>4$ 时存在，此时超额峰度为 $6/(\nu-4)$，$\nu\to\infty$ 时收敛到正态。金融收益常呈肥尾和尖峰，用正态 VaR 会低估极端损失，t 分布、GARCH、极值理论或历史模拟更稳健。
+\blk{okc}{关键公式}
+{\small\[
+K_t=\frac{6}{\nu-4}\ (\nu>4),\qquad \operatorname{Var}(T)=\frac{\nu}{\nu-2}\ (\nu>2),\qquad K=\frac{E[(X-\mu)^4]}{\sigma^4}-3
+\]}
+\blk{acc}{金融映射}股票、汇率与加密资产收益常有肥尾，期权隐含波动率微笑或偏斜本身也反映尾部定价；风险预算若假设正态，会在 99\% 以上分位严重低估损失与追保概率。
+\blk{trapc}{陷阱 · 要点}用正态的 $3\sigma$、$5\sigma$ 概率套肥尾资产，忘记 $\nu\le4$ 时峰度不存在且样本峰度极不稳定；方差有限要求 $\nu>2$，不要看到“均值存在”就假设方差与相关系数也稳定。
+\blk{gray}{参考}Ross《A First Course in Probability》；Hull《Options, Futures, and Other Derivatives》。
+\figph{\begin{tikzpicture}[>=Stealth, x=0.95cm, y=1cm]
+  \draw[->] (-4.4,0) -- (4.5,0) node[right]{\small $x$};
+  \draw[dashed, gray] (0,-0.15) -- (0,2.8);
+  \fill[red!25] plot[domain=1.8:4.2, samples=25] (\x,{2.39*(1+\x*\x/3)^(-2)})
+    -- plot[domain=4.2:1.8, samples=25] (\x,{2.60*exp(-\x*\x/2)}) -- cycle;
+  \fill[red!25] plot[domain=-4.2:-1.8, samples=25] (\x,{2.39*(1+\x*\x/3)^(-2)})
+    -- plot[domain=-1.8:-4.2, samples=25] (\x,{2.60*exp(-\x*\x/2)}) -- cycle;
+  \draw[blue, very thick, domain=-4.2:4.2, samples=70] plot (\x,{2.60*exp(-\x*\x/2)});
+  \draw[red, very thick, domain=-4.2:4.2, samples=70] plot (\x,{2.39*(1+\x*\x/3)^(-2)});
+  \foreach \x/\lab in {-3/-3\sigma,-2/-2\sigma,0/0,2/+2\sigma,3/+3\sigma}
+    \node[below, font=\small] at (\x,0) {$\lab$};
+  \node[blue, font=\small, anchor=west] at (1.5,2.45) {正态 $N(0,1)$};
+  \node[red, font=\small, anchor=west] at (1.5,2.0) {$t(\mathrm{df}=3)$ 厚尾};
+  \draw[->, red] (3.2,1.05) -- (2.8,0.22);
+  \node[red, font=\small, align=center] at (3.2,1.35) {厚尾超额};
+  \node[draw=orange!80!black, fill=orange!10, rounded corners, font=\small, align=left]
+    at (-2.75,2.2) {峰度/四阶矩仅在\\$\mathrm{df}>4$ 时存在};
+\end{tikzpicture}}{厚尾对比：正态 N(0,1) 与 Student-t (df=3)}{fig:M2-5-fat-tail}
+\FloatBarrier
+\modhead{模块三：极限定理、统计推断与市场博弈}
+大样本让均值稳定、让标准化和趋近正态，但不会自动消除肥尾与多重检验风险。统计显著性、回测和真实交易之间，还隔着费用与博弈结构。
+\topichead{M3-1\quad 大数定律与中心极限定理：两种极限与肥尾失效}{M3-1 大数定律与中心极限定理:两种极限与肥尾失效}
+\blk{acc}{核心直觉（3 句）}大数定律说样本均值随 n 增大趋于期望：弱定律依概率收敛，强定律几乎必然收敛，需期望有限。中心极限定理说独立同分布、方差有限时，标准化均值以 $1/\sqrt n$ 趋正态，和的波动为 $\sqrt n$。两者都不让方差或尾部平均掉：柯西均值不收敛，重尾下样本方差与极端分位仍剧烈波动，CLT 对极端分位失效。
+\blk{okc}{关键公式}
+{\small\[
+\bar X_n\xrightarrow{p}\mu,\quad \bar X_n\xrightarrow{\mathrm{a.s.}}\mu,\qquad \frac{\sqrt n(\bar X_n-\mu)}{\sigma}\xrightarrow{d}N(0,1)
+\]}
+\blk{acc}{金融映射}回测胜率与平均收益随样本增大收敛，蒙特卡洛误差按 $1/\sqrt n$ 缩小；但 VaR、ES、最大回撤与违约聚集属于尾部事件，不能用大数定律保证分散，肥尾和相关性下更需要压力测试与尾部对冲。
+\blk{trapc}{陷阱 · 要点}把大数定律误读为“长期必赚、波动必消失”，忽略独立同分布、期望有限及方差或尾部未必收敛；用 CLT 的 $\sqrt n$ 正态近似去外推 $5\sigma$ 以上极端风险，或把均值收敛当方差、偏度、相关性也收敛。
+\topichead{M3-2\quad 极大似然估计 MLE：让数据最可能}{M3-2 极大似然估计 MLE:让数据最可能}
+\blk{acc}{核心直觉（3 句）}极大似然估计选出让观测数据出现概率最大的参数，直觉是“什么样的世界最可能生成我看到的样本”。它把联合密度写成参数 $\theta$ 的函数并最大化对数似然 $\ell(\theta)=\sum\ln f(x_i\mid\theta)$，不要求无偏但通常一致且渐近正态。正态均值 MLE 是 $\bar x$，方差的 MLE 分母是 n 而不是 n\ensuremath{-}1，因此会系统性低估波动；这正是有偏但最大似然的经典例子。
+\blk{okc}{关键公式}
+{\small\[
+\hat\theta_{\mathrm{MLE}}=\arg\max_\theta\sum_{i=1}^n\ln f(x_i\mid\theta),\qquad \hat\mu=\bar X,\quad \hat\sigma^2_{\mathrm{MLE}}=\frac1n\sum_{i=1}^n(X_i-\bar X)^2
+\]}
+\blk{acc}{金融映射}用历史收益估计几何布朗运动的漂移与波动、拟合 GARCH、ARMA 或 t 分布自由度、训练逻辑回归与违约模型都在做 MLE；小样本下须注意方差低估、边界参数与过拟合，风险估计常用无偏、惩罚或方差稳定化。
+\blk{trapc}{陷阱 · 要点}把 MLE 当无偏估计，忘记正态方差分母是 n 而不是 n\ensuremath{-}1；忽略模型误设、极端值和小样本偏差，或把训练集 MLE 的最优参数直接当样本外最优。
+\topichead{M3-3\quad 假设检验、p 值、多重检验与数据窥探}{M3-3 假设检验、p 值、多重检验与数据窥探}
+\blk{acc}{核心直觉（3 句）}t 统计量等于均值减原假设值再除标准误，衡量偏差有几个标准误；p 值是在原假设成立时，观察到至少同样极端结果的概率。它不是原假设为真的概率，也不是“结果纯属偶然的概率”。反复测试或挖因子放大假阳性：20 个独立因子在 5\% 水平下，至少一个显著约 64\%，须做多重检验校正与样本外验证。
+\blk{okc}{关键公式}
+{\small\[
+t=\frac{\bar x-\mu_0}{s/\sqrt n},\qquad p=P\!\left(|T|\ge|t_{\mathrm{obs}}|\mid H_0\right),\qquad \alpha_{\mathrm{Bonferroni}}=\frac{\alpha}{m}
+\]}
+\blk{acc}{金融映射}因子显著性、策略收益 t 值与事件研究都要报告效应量和置信区间；因子挖掘与参数搜索要用 Bonferroni、Benjamini-Hochberg FDR、deflated Sharpe、walk-forward 与留出样本外，防止数据窥探。
+\blk{trapc}{陷阱 · 要点}把 $p<0.05$ 当经济显著或因果、把不显著当无效应；多重检验只看单个 p 值，忽略回测次数、选择偏差、非正态肥尾与小样本，且统计显著不等于扣费后可交易。
+\topichead{M3-4\quad 市场博弈结构：零和、负和与正和}{M3-4 市场博弈结构:零和、负和与正和}
+\blk{acc}{核心直觉（3 句）}期货、期权等衍生品在多空之间零和：不计费用，一方盈利即另一方亏损。加手续费、滑点与冲击成本后整体变负和，费用拖累随换手率线性累积。风险转移、流动性服务与长期增长创造正和效用，但收益高度偏斜：少数赢家拿走多数利润，多数人被费用与尾部亏损淘汰。
+\blk{okc}{关键公式}
+\[
+\sum_{i=1}^mR_i=-C_{\mathrm{cost}}\le0,\qquad \mathrm{drag}\approx c\times T
+\]
+\blk{acc}{金融映射}高频、趋势、做市与主观多空都在负和费用结构中竞争，费用拖累约为单位成本 $c$ 乘换手 $T$；扣费后主动管理平均难以跑赢指数，长期正和来自承担风险、提供流动性与分享企业增长，而不是频繁零和博弈，个人应优先控制换手与成本并选择可持续的风险溢价。
+\blk{trapc}{陷阱 · 要点}以为“市场总有人赚钱所以是正和”；把毛 alpha 当净收益、忽略手续费、滑点、冲击成本和换手率，或把少数幸存者的高收益当作可复制常态，忽视收益分布的偏斜与幸存者偏差。
+\blk{gray}{参考}Green Book（Xinfeng Zhou）；考研概率论与数理统计（张宇/汤家凤）。
+\FloatBarrier
+\modhead{模块四：随机过程、杠杆与下注哲学}
+把随机性放到时间轴上，马尔可夫链、鞅、布朗运动与期权定价连成一条线。最后用保证金、Kelly 与 LTCM 把模型拉回真实账户：生存优先于期望。
+\topichead{M4-1\quad 马尔可夫链：状态、转移矩阵与期望吸收时间}{M4-1 马尔可夫链:状态、转移矩阵与期望吸收时间}
+\blk{acc}{核心直觉（3 句）}马尔可夫链假设未来只通过当前状态依赖过去，用状态空间与转移矩阵 P 描述演化。有限不可约非周期链存在唯一平稳分布 $\pi$ 满足 $\pi P=\pi$，表示长期停留在各状态的比例，而周期链未必收敛到极限分布。吸收态与期望吸收时间满足一步分析方程，用来回答“多久到达违约、止盈或破产”。
+\blk{okc}{关键公式}
+{\small\[
+P=(p_{ij}),\quad \sum_jp_{ij}=1,\quad \pi P=\pi,\ \sum_i\pi_i=1,\qquad E_i[\tau_A]=1+\sum_{j\notin A}p_{ij}E_j[\tau_A]
+\]}
+\blk{acc}{金融映射}信用评级迁移矩阵（含违约吸收态）、牛熊震荡状态切换、客户流失、隐马尔可夫模型与强化学习策略都用马尔可夫链；期望吸收时间对应平均违约时间、止盈止损触达时间或回本时间。
+\blk{trapc}{陷阱 · 要点}混淆平稳分布与极限分布，忽略周期性或可约性；状态定义不满足马尔可夫性（路径依赖、波动率聚集需扩展状态），或转移矩阵行和不为 1、吸收态设置错误。
+\topichead{M4-2\quad 鞅、可选停时定理与赌徒破产}{M4-2 鞅、可选停时定理与赌徒破产}
+\blk{acc}{核心直觉（3 句）}鞅是公平游戏：给定当前信息，下期条件期望等于现值，$E[X_{n+1}\mid\mathcal F_n]=X_n$。可选停时定理（OST）在 \ensuremath{\tau} 有界，或 $E[\tau]<\infty$ 且增量有界/一致可积时给出 $E[X_\tau]=X_0$，否则“停到赢就走”会破坏公平。赌徒破产公式化：下注 1 元从 i 元出发、在 0 或 N 停止，公平下赢到 N 的概率 i/N、期望时长 i(N\ensuremath{-}i)；有偏时赢率用 (q/p)\textasciicircum{}i 修正、破产概率取补，赌场优势被指数放大。
+\blk{okc}{关键公式}
+{\small\[
+\begin{aligned}E[X_{n+1}\mid\mathcal F_n]&=X_n,\qquad E[X_\tau]=X_0\\P_i(\tau_N<\tau_0)&=\frac{1-(q/p)^i}{1-(q/p)^N},\quad E_i\tau=\frac{NP_i(\tau_N<\tau_0)-i}{p-q}\quad(p\ne q)\\P_i(\tau_N<\tau_0)&=\frac{i}{N},\quad E_i\tau=i(N-i)\quad(p=q=\tfrac12)\end{aligned}
+\]}
+\blk{viol}{数值例}公平下注每次 1 元，从 10 元出发、目标 100 元：破产概率 $1-10/100=90\%$，期望时长 $10\times90=900$ 步；若 p=0.49，赢到 100 的概率约 0.917\%（破产约 99.08\%），期望时长约 454 步。
+\blk{acc}{金融映射}保证金强平是本金吸收壁，即使正期望策略也可能先破产；高胜率“小止盈加扛单”常是负偏收益，赌场优势与手续费会通过长期复利指数放大，仓位管理必须把吸收概率和期望时长放在收益率之前。
+\blk{trapc}{陷阱 · 要点}把高胜率当正期望，或在负期望、负和游戏里用马丁格尔加仓摊平；忽视本金有限与吸收态，误用 OST（忽略 \ensuremath{\tau} 的可积、有界或一致可积条件），以为设个止盈止损就能把不公平游戏变公平。
+\topichead{M4-3\quad 布朗运动与伊藤引理：二次变差与 sqrt(dt)}{M4-3 布朗运动与伊藤引理:二次变差与 sqrt(dt)}
+\blk{acc}{核心直觉（3 句）}布朗运动（维纳过程）从 0 出发，具有独立的高斯增量 $W_t-W_s\sim N(0,t-s)$，路径连续却处处不可微。它的二次变差等于 t，因此 $(\Delta W)^2$ 的量级是 $\Delta t$ 而非 $(\Delta t)^2$，波动按 $\sqrt{\Delta t}$ 缩放，年化波动率与日波动率相差 $\sqrt{252}$。伊藤引理的一句话直觉是：随机微积分必须保留二阶项，$df=(f_t+\mu S f_S+\frac12\sigma^2S^2f_{SS})dt+\sigma S f_S\,dW$。
+\blk{okc}{关键公式}
+{\small\[
+dW_t\sim N(0,dt),\quad (dW_t)^2\to dt,\quad dS_t=\mu S_t\,dt+\sigma S_t\,dW_t,\quad df=\Big(f_t+\mu S_t f_S+\tfrac12\sigma^2S_t^2f_{SS}\Big)dt+\sigma S_t f_S\,dW_t
+\]}
+\blk{acc}{金融映射}几何布朗运动是 Black-Scholes 与蒙特卡洛定价的基线，$\Delta W\sim N(0,\Delta t)$ 生成路径，$\sigma_{\mathrm{annual}}=\sigma_{\mathrm{daily}}\sqrt{252}$ 用于风险与期权报价；连续不可微意味着离散对冲有误差，跳空与肥尾会让单纯扩散模型失效。
+\blk{trapc}{陷阱 · 要点}把年化波动率按线性时间缩放（应乘 $\sqrt t$），混淆对数收益与算术收益；把 $(\Delta W)^2=\Delta t$ 当成逐路径精确等式（它是二次变差或均方极限），或忽略跳跃、肥尾和波动率微笑把布朗运动当真实市场。
+\topichead{M4-4\quad 杠杆、Delta 中性强平价与期权 vs 期货}{M4-4 杠杆、Delta 中性强平价与期权 vs 期货}
+\blk{acc}{核心直觉（3 句）}名义本金 N、杠杆 L 时保证金 N/L，多头权益 N/L+N(P/P\_0\ensuremath{-}1)，空头 N/L+N(1\ensuremath{-}P/P\_0)，权益/名义本金触及 mmr 即强平。故多头 $P_{\text{liq}}\approx P_0(1-1/L+\mathrm{mmr})$、空头 $P_{\text{liq}}\approx P_0(1+1/L-\mathrm{mmr})$；Delta 中性用现货多+永续空对冲方向、赚资金费率与基差，保证金仍按名义本金占用。Call/Put 期权多头均损失有限、具凸性与时间价值，Call 收益无限、Put 上限为行权价；线性期货双向保证金、对称盈亏、双向爆仓。
+\blk{okc}{关键公式}
+{\small\[
+P_{\mathrm{liq}}^{\mathrm{long}}\approx P_0\!\left(1-\frac1L+\mathrm{mmr}\right),\qquad P_{\mathrm{liq}}^{\mathrm{short}}\approx P_0\!\left(1+\frac1L-\mathrm{mmr}\right)
+\]}
+\blk{viol}{推导}{\small\[
+\begin{aligned}\text{long: }&\frac{N/L+N(P/P_0-1)}{N}=\mathrm{mmr}\frac{P}{P_0}\ \Rightarrow\ P_{\mathrm{liq}}^{\mathrm{long}}=P_0\frac{1-1/L}{1-\mathrm{mmr}}\approx P_0(1-1/L+\mathrm{mmr})\\\text{short: }&\frac{N/L+N(1-P/P_0)}{N}=\mathrm{mmr}\frac{P}{P_0}\ \Rightarrow\ P_{\mathrm{liq}}^{\mathrm{short}}=P_0\frac{1+1/L}{1+\mathrm{mmr}}\approx P_0(1+1/L-\mathrm{mmr})\\&\mathrm{notional}=\frac{\mathrm{capital}}{1+1/L},\qquad \mathrm{margin\_ratio\_pct}=\frac{\mathrm{margin\_bucket}+\mathrm{funding\_cum}+\mathrm{perp\_unreal}}{\mathrm{notional}}\times100\\\text{check: }&P_0=100,\ L=10,\ \mathrm{mmr}=0.5\%\ \Rightarrow\ \text{exact }90.45/109.45,\ \text{approx }90.50/109.50\end{aligned}
+\]}
+\blk{acc}{金融映射}Delta 中性资金费率套利用现货多头加永续空头，按引擎口径分配 notional 与保证金，正资金费率时永续空头收息、负费率时付费；margin\_ratio\_pct 同时计入 margin\_bucket、累计资金费与永续未实现盈亏，价格急涨时空头先被强平，而期权买方以权利金换凸性、卖方面临有限权利金与无限尾部风险。
+\blk{trapc}{陷阱 · 要点}把近似强平价当精确值（高 mmr、低 L 或含手续费、资金费时误差放大），误以为 Delta 中性无风险而忽视基差、资金费率反转、强平与流动性；把期权当线性杠杆，忽略时间价值、隐含波动率回落与卖方尾部风险。
+\figph{\begin{tikzpicture}[>=Stealth, scale=0.86, every node/.style={font=\small}]
+  \draw[->] (-0.35,0) -- (5.75,0) node[below right]{$S_T$};
+  \draw[->] (0,-1.5) -- (0,3.05) node[above]{盈亏};
+  \draw[dashed, orange!85!black] (2.5,-1.3) -- (2.5,2.8);
+  \node[below, orange!85!black] at (2.5,-1.3) {行权价 $K$};
+  \draw[dashed, gray!70!black, thick] (-0.1,-2.6) -- (5.2,2.7);
+  \draw[teal, very thick] (-0.1,-0.5) -- (2.5,-0.5) -- (5.2,2.2);
+  \draw[blue, very thick] (-0.1,2.1) -- (2.5,-0.4) -- (5.2,-0.4);
+  \fill[orange!85!black] (2.5,-0.5) circle (1.8pt);
+  \node[anchor=west] at (5.28,2.82) {线性期货};
+  \node[anchor=west, teal] at (5.28,1.98) {Long Call};
+  \node[anchor=west, blue] at (5.28,-0.42) {Long Put};
+  \node[gray, above] at (1.2,-0.5) {$-c$};
+  \node[gray, above] at (3.9,-0.4) {$-p$};
+\end{tikzpicture}}{期权非线性到期盈亏 vs 线性期货}{fig:M4-4-option-payoff}
+\topichead{M4-5\quad Kelly 准则、圣彼得堡悖论与黑天鹅/LTCM}{M4-5 Kelly 准则、圣彼得堡悖论与黑天鹅/LTCM}
+\blk{acc}{核心直觉（3 句）}圣彼得堡悖论中奖金期望无穷，有限入场费下少有人付高价，因对数效用压低极大收益的边际价值。Kelly 最大化 $E[\ln W]$：赔率 $b:1$ 时 $f^*=(bp-q)/b=p-q/b$，连续下注 $f^*=\mu/\sigma^2$；下注超 Kelly 约 2 倍时增长率转负，过度下注破产，实务用半 Kelly。LTCM（1998）与 2008 危机表明，杠杆叠加危机中上升的尾部相关与模型风险，将黑天鹅式小概率放大为系统性爆仓。
+\blk{okc}{关键公式}
+{\small\[
+E[X]=\sum_{n\ge1}2^n\cdot2^{-n}=\infty,\qquad E[U(W)]=\sum_i p_i\ln W_i,\qquad f^*=\frac{bp-q}{b}=p-\frac{q}{b},\qquad f^*_{\mathrm{cont}}=\frac{\mu}{\sigma^2}
+\]}
+\blk{viol}{数值例}胜率 $p=0.6$、赔率 $b=1$（$q=0.4$）时 $f^*=2p-1=20\%$、半 Kelly 为 10\%；全 Kelly 每局对数增长率 $0.6\ln1.2+0.4\ln0.8\approx2.01\%$，2 倍 Kelly（$f=40\%$）为 $0.6\ln1.4+0.4\ln0.6\approx-0.24\%$，长期必亏。
+\blk{acc}{金融映射}仓位管理用分数 Kelly（1/4 到 1/2 Kelly）并叠加波动率目标与尾部对冲以吸收参数误差和肥尾；LTCM 1998 年押注收敛交易遇上俄罗斯违约与流动性逆转，2008 年次贷去杠杆则展示融资流动性与市场流动性共振，二者都是杠杆、尾部相关性与模型风险的教科书案例。
+\blk{trapc}{陷阱 · 要点}只比较算术期望而忽视对数效用与破产吸收态；按历史均值、波动率上全 Kelly 或加杠杆，忽视参数估计误差、尾部相关性、模型风险和融资流动性，把黑天鹅当成正态 $5\sigma$ 的可计算尾部。
+\figph{\begin{tikzpicture}[>=Stealth, x=1.1cm, y=1cm, every node/.style={font=\small}]
+  \fill[red!15] (3.89,0) -- plot[domain=0.389:0.53, samples=20] (\x*10,{(0.6*ln(1+\x)+0.4*ln(1-\x))*45}) -- (5.3,0) -- cycle;
+  \draw[->] (-0.2,0) -- (5.8,0) node[right]{仓位 $f$};
+  \draw[->] (0,-2.6) -- (0,1.75) node[above]{$g(f)$};
+  \draw[blue, very thick, domain=0:0.53, samples=60] plot (\x*10,{(0.6*ln(1+\x)+0.4*ln(1-\x))*45});
+  \draw[dashed, blue] (2.0,0) -- (2.0,0.906);
+  \draw[dashed, teal] (1.0,0) -- (1.0,0.677);
+  \fill[blue] (2.0,0.906) circle (2pt);
+  \fill[teal] (1.0,0.677) circle (2pt);
+  \fill[red] (3.89,0) circle (2pt);
+  \node[above, blue] at (2.05,1.02) {峰值 $g(f^*)=+2.01\%$};
+  \node[below, blue] at (2.0,-0.18) {$f^*=20\%$};
+  \node[below, teal] at (0.95,-1.05) {半凯利 $10\%$};
+  \node[below, red, anchor=north] at (3.95,-0.5) {零点 $38.9\%$};
+  \node[red, anchor=west, align=left] at (5.42,-1.15) {过度下注区\\$g(f)<0$：长期几何归零};
+\end{tikzpicture}}{凯利增长率曲线 g(f)：f* = 20\%，零点 \ensuremath{\approx} 38.9\%}{fig:M4-5-kelly}
+\topichead{M4-6\quad Black-Scholes 直觉：Delta 对冲、无套利与隐含波动率}{M4-6 Black-Scholes 直觉:Delta 对冲、无套利与隐含波动率}
+\blk{acc}{核心直觉（3 句）}Black-Scholes 假设股价服从几何布朗运动，用 $\Delta$ 股标的动态对冲复制期权、消去随机项。无套利下复制组合只获无风险利率，期权价格由风险中性期望给出，与真实漂移 $\mu$ 无关，只依赖标的价、行权价、到期、无风险利率与波动率 $\sigma$。市场报价反解的隐含波动率反映供需、尾部与跳跃预期，非历史波动率。
+\blk{okc}{关键公式}
+{\small\[
+C=S_0N(d_1)-Ke^{-rT}N(d_2),\qquad d_{1,2}=\frac{\ln(S_0/K)+(r\pm\frac12\sigma^2)T}{\sigma\sqrt T},\qquad \Delta_{\mathrm{call}}=N(d_1)
+\]}
+\blk{acc}{金融映射}期权做市与波动率交易用 Delta 对冲方向风险，用 Gamma、Theta、Vega 管理凸性、时间与波动率敞口；隐含波动率微笑或曲面用于定价奇异期权和评估尾部风险，而期权买方以有限权利金换大幅上行，卖方赚权利金承担尾部与追保风险。
+\blk{trapc}{陷阱 · 要点}把 Black-Scholes 当精确真理，把历史波动率直接当隐含波动率；忽略波动率微笑或偏斜、肥尾、跳跃、离散对冲与交易成本，误以为 Delta 中性等于无风险（Gamma、Vega、基差与尾部风险仍在，风险中性概率也不是真实世界概率）。
+\blk{gray}{参考}Shreve《Stochastic Calculus for Finance》；Hull《Options, Futures, and Other Derivatives》；Taleb《The Black Swan》与 Poundstone《Fortune's Formula》。
+\modhead{模块五：顶级量化面试 Brainteaser 题库（28 题）}
+题库按标签分为四类：Kaoyan-Trap（考研陷阱）、Quant-Prob（量化概率）、Brainteaser-NonProb（非概率灵活思维）、Finance-Model（金融模型）。建议先只看题干，自己想出陷阱在哪里，再看提示与分步解答。
+\FloatBarrier
+\topichead{P01\quad 抛硬币等待：HT 与 HH 为何不同}{P01\quad 抛硬币等待:HT 与 HH 为何不同}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：随机过程、马尔可夫链与停时}\par
+\textbf{题目：}独立重复抛掷一枚公平硬币。记 $\tau_{HT}$ 为首次出现连续序列 HT 所需抛掷次数，$\tau_{HH}$ 为首次出现连续序列 HH 所需抛掷次数（序列可重叠，例如 HHH 在第 3 次首次出现 HH）。 (1) 用吸收马尔可夫链或期望方程严格求 $E[\tau_{HT}]$ 与 $E[\tau_{HH}]$，并解释为什么 HH 比 HT 慢，特别是看到首个 H 后两者的剩余等待时间为何不同。 (2) 设目标模式为长度 $n$ 的序列 $H^{n-1}T$（前 $n-1$ 个为 H、最后为 T）或 $H^n$（全为 H），给出一般公式并求 $n=2,3,4$ 的值；同时检验“全同模式 $H^n$ 的期望为 $2^n+2^{n-1}$”这一猜测是否正确，并说明精确线性方程组的验证结果。
+\begin{trapbox}\textbf{直觉陷阱：}常见错误是认为“看到第一个 H 后，再等 H 或再等 T 都平均只需 2 次”，因为单看下一次抛掷确实是成功概率 1/2 的几何分布；但 HH 一旦出现 T 会把已有进度清零，必须从零重新等 H，所以从首个 H 到完成 HH 的剩余期望是 4 而不是 2。另一个误猜是全同模式 $H^n$ 的期望为 $2^n+2^{n-1}$，它只在 $n=2$ 时碰巧等于 6。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}以“当前已匹配目标前缀的最长长度”为状态，先写出 $E_0,E_1$ 的两条线性方程并求解；一般模式可用所有 border（首尾公共前后缀）长度 $k$ 的权值 $2^k$ 求和。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设状态 $s\in\{0,1,\dots,n-1\}$ 表示当前序列末尾与目标模式前缀已匹配的最长长度；达到 $n$ 即吸收。记 $E_s$ 为从状态 $s$ 到吸收的期望抛掷次数，则 $E_s=1+\frac12 E_{\delta(s,H)}+\frac12 E_{\delta(s,T)}$，且吸收态 $E_n=0$。
+\item 对 HT（$n=2$）：状态 0 下 H\ensuremath{\to}1、T\ensuremath{\to}0；状态 1 下 T\ensuremath{\to}2 吸收、H\ensuremath{\to}1（末尾的 H 仍是前缀 H）。方程为 $E_0=1+\frac12E_1+\frac12E_0$，$E_1=1+\frac12E_1+\frac12\cdot0$。解得 $E_1=2$、$E_0=4$，故 $E[\tau_{HT}]=4$。
+\item 对 HH（$n=2$）：状态 0 下 H\ensuremath{\to}1、T\ensuremath{\to}0；状态 1 下 H\ensuremath{\to}2 吸收、T\ensuremath{\to}0（进度清零）。方程为 $E_0=1+\frac12E_1+\frac12E_0$（即 $E_0=2+E_1$），$E_1=1+\frac12\cdot0+\frac12E_0$。代入得 $E_0=2+1+\frac12E_0$，故 $E_0=6$、$E_1=4$，即 $E[\tau_{HH}]=6$。
+\item 剩余等待时间解释：两种目标等到首个 H 的期望都是 2 次，且都有 $E_0=2+E_1$，差别全在 $E_1$。HT 从“刚有 H”出发，下一抛为 T 吸收、为 H 仍停在状态 1，故 $E_1=2$（等 T 的几何期望）；HH 从“刚有 H”出发，下一抛为 H 吸收、为 T 退回状态 0，故 $E_1=1+\frac12E_0=4$。因此 $E[\tau_{HT}]=2+2=4$，而 $E[\tau_{HH}]=2+4=6$；HH 慢在失败会抹掉已经积累的连续 H。
+\item 一般长度 $n$ 的任意模式 $w$：令 $B(w)=\{k\in\{1,\dots,n\}: w\text{ 的长度 }k\text{ 前缀}=\text{长度 }k\text{ 后缀}\}$ 为 border 长度集合（含 $n$），则 $E[\tau_w]=\sum_{k\in B(w)}2^k$。证明直觉：每一轮让一名新赌徒带着 1 元按目标模式逐位押注，猜中则资金翻倍继续押下一位，猜错即离场；赌场每轮收入 1 元，公平性说明期望总收入等于期望轮数 $E[\tau_w]$。停止时，从 $\tau_w-k+1$ 时刻入场并存活下来的赌徒恰对应一个长度为 $k$ 的 border（其已观测序列的前缀等于后缀），其资金为 $2^k$，故求和即得 $E[\tau_w]=\sum_{k\in B(w)}2^k$。
+\item 特例与数值：$w=H^{n-1}T$（$n\ge2$）没有真 border（长度 $k<n$ 的前缀以 H 结尾、后缀以 T 结尾），故 $E=2^n$；于是 $n=2,3,4$ 分别得 $E(HT)=4$、$E(HHT)=8$、$E(HHHT)=16$。$w=H^n$ 的 border 为全部 $1,\dots,n$，故 $E=\sum_{k=1}^n2^k=2^{n+1}-2$；于是 $n=2,3,4$ 分别得 $E(HH)=6$、$E(HHH)=14$、$E(HHHH)=30$。因此猜测 $2^n+2^{n-1}$ 只在 $n=2$ 时给 6；$n=3$ 时它给 12 而正确为 14，$n=4$ 时它给 24 而正确为 30，一般应为 $2^{n+1}-2$。还要注意：仅“首尾不同”不足以推出 $E=2^n$，例如 HTHT 首尾不同但 border 为 2、4，故 $E=2^2+2^4=20$；真正条件是没有任何真 border。
+\item 用 Python 建立 KMP 前缀状态转移矩阵，并对线性方程组 $(I-Q)\mathbf E=\mathbf 1$ 做有理数精确求解，验证结果：$n=2$ 得 $E(HT)=4$、$E(HH)=6$；$n=3$ 得 $E(HHT)=8$、$E(HHH)=14$；$n=4$ 得 $E(HHHT)=16$、$E(HHHH)=30$；另 $E(HTH)=10=2^1+2^3$，与 border 公式一致。 \textbf{答案：$E[\tau_{HT}]=4$，$E[\tau_{HH}]=6$；一般 $E[\tau_w]=\sum_{k\in B(w)}2^k$，其中 $B(w)$ 为含全长的 border 长度集合。因此 $E[\tau_{H^{n-1}T}]=2^n$，$E[\tau_{H^n}]=2^{n+1}-2$；精确线性方程组验证：$n=2,3,4$ 时 $H^{n-1}T$ 为 $4,8,16$，$H^n$ 为 $6,14,30$，而猜测 $2^n+2^{n-1}$ 仅在 $n=2$ 正确。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}同一长度 2 的模式期望可以不同；等待时间取决于前缀与后缀的重叠（border）结构：$E[\tau_w]=\sum_{k\in B(w)}2^k$，无真 border 的 $H^{n-1}T$ 为 $2^n$，全同 $H^n$ 为 $2^{n+1}-2$，而 $HH$ 比 $HT$ 慢的根源是失败会清零已积累的进度。
+\figph{\begin{tikzpicture}[>=Stealth, node distance=2.6cm,
+  st/.style={circle, draw, thick, minimum size=0.88cm, font=\small},
+  abs/.style={st, double, double distance=1.8pt}]
+  \node[font=\small\bfseries, blue] at (-1.7, 0) {HT 链 ($E=4$)};
+  \node[st] (s0) at (0,0) {$\varnothing$};
+  \node[st, right of=s0] (s1) {H};
+  \node[abs, teal, right of=s1] (s2) {HT};
+  \draw[->] (s0) edge[loop above] node{\small T, $1/2$} (s0);
+  \draw[->, blue] (s0) -- node[above]{\small H, $1/2$} (s1);
+  \draw[->, teal, thick] (s1) edge[loop above] node{\small H, $1/2$（保留）} (s1);
+  \draw[->, teal] (s1) -- node[above]{\small T, $1/2$} (s2);
+  \node[font=\small\bfseries, red] at (-1.7, -2.2) {HH 链 ($E=6$)};
+  \node[st] (t0) at (0,-2.2) {$\varnothing$};
+  \node[st, right of=t0] (t1) {H};
+  \node[abs, violet, right of=t1] (t2) {HH};
+  \draw[->] (t0) edge[loop above] node{\small T, $1/2$} (t0);
+  \draw[->, blue] (t0) edge[bend left=18] node[above]{\small H, $1/2$} (t1);
+  \draw[->, red, thick] (t1) edge[bend left=24] node[below]{\small T, $1/2$（清零重来）} (t0);
+  \draw[->, violet] (t1) -- node[above]{\small H, $1/2$} (t2);
+\end{tikzpicture}}{吸收马尔可夫链：等待 HT（E=4）与 HH（E=6）的状态转移}{fig:p01}
+\FloatBarrier
+\topichead{P02\quad 赌徒破产：鞅、可选停时与有偏游走}{P02\quad 赌徒破产:鞅、可选停时与有偏游走}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：随机过程、马尔可夫链与停时}\par
+\textbf{题目：}玩家资金从整数 $i$ 出发（$0<i<N$），每局以概率 $p$ 赢 1 元、以概率 $q=1-p$ 输 1 元，各局独立；资金到 $0$ 或 $N$ 立即停止。记 $\tau=\inf\{n\ge0:X_n\in\{0,N\}\}$，$P_i=\mathbb P_i(X_\tau=N)$ 为“先到 $N$ 而不是 0”的概率。 (1) 用鞅和可选停时证明公平情形 $p=q=1/2$ 下 $P_i=i/N$，并求 $E_i[\tau]$。 (2) 求 $p\ne q$ 时 $P_i$ 与 $E_i[\tau]$ 的闭式（用 $r=q/p$ 表示）。 (3) 取 $i=3,N=10$，分别计算公平 $p=1/2$ 与有偏 $p=0.4$ 的数值（概率与期望时长，保留 4 位小数）。
+\begin{trapbox}\textbf{直觉陷阱：}常见错误是把公平赌博的“期望收益为 0”直接理解为“最终资金期望等于初始资金”而忽略停时条件，或认为有偏时也能套 $P_i=i/N$。更隐蔽的是忘记有偏游走有漂移项 $(p-q)E_i[\tau]$，以及未验证停止过程有界就使用可选停时。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}公平情形对 $X_n$ 与 $X_n^2-n$ 分别用可选停时；有偏情形构造指数鞅 $(q/p)^{X_n}$ 与带漂移的鞅 $X_n-(p-q)n$，再用停止过程有界于 $[0,N]$ 保证可选停时合法。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 有限吸收链：从任意 $i\in\{1,\dots,N-1\}$ 出发，$\tau<\infty$ 几乎必然，且停止过程 $X_{n\wedge\tau}$ 取值于 $[0,N]$ 有界，因此对鞅停止后取期望（可选停时）合法。
+\item 公平情形 $p=q=1/2$：$X_n$ 是鞅，故 $E_i[X_\tau]=i$。由于 $X_\tau\in\{0,N\}$，$E_i[X_\tau]=N P_i$，于是 $P_i=i/N$。
+\item 公平期望时长：对 $X_{n+1}=X_n\pm1$，有 $E[X_{n+1}^2-X_n^2\mid X_n]=1$，故 $X_n^2-n$ 是鞅。停止后用可选停时：$E_i[X_\tau^2]-E_i[\tau]=i^2$，而 $E_i[X_\tau^2]=N^2P_i=Ni$，所以 $E_i[\tau]=Ni-i^2=i(N-i)$。$i=3,N=10$ 时 $P_3=0.3$，$E_3[\tau]=21$。
+\item 有偏情形 $p\ne q$：$M_n=X_n-(p-q)n$ 是鞅（每步条件期望增量 $p-q$）。停止后 $E_i[X_\tau]-(p-q)E_i[\tau]=i$，故 $E_i[\tau]=(NP_i-i)/(p-q)$。再令 $r=q/p$，则 $S_n=r^{X_n}$ 是鞅：$E[r^{X_{n+1}}\mid X_n=x]=r^x[p r+q/r]=r^x[q+p]=r^x$。停止后的 $S_{n\wedge\tau}$ 有界（$X_\tau\in[0,N]$，$r>0$），可选停时给出 $r^i=P_i r^N+(1-P_i)$，解得 $P_i=\frac{1-r^i}{1-r^N}=\frac{1-(q/p)^i}{1-(q/p)^N}$（$r=1$ 时由极限回到公平公式）。代回得 $E_i[\tau]=\frac{i-NP_i}{q-p}$。
+\item 数值 $p=0.4$：$q=0.6$，$r=1.5$。$P_3=\frac{1-1.5^3}{1-1.5^{10}}=\frac{1-3.375}{1-57.6650390625}=\frac{-2.375}{-56.6650390625}\approx0.041913$（精确值 $2432/58025$）。$E_3[\tau]=\frac{3-10\cdot0.041913}{0.2}\approx12.9044$（精确值 $29951/2321$）。与公平情形相比，向下漂移使先到 $N$ 的概率从 $0.3$ 跌到约 $4.19\%$，平均破产时间也从 21 轮缩短到约 12.90 轮。 \textbf{答案：公平 $p=1/2$ 时 $P_i=\frac{i}{N}$，$E_i[\tau]=i(N-i)$；$i=3,N=10$ 时 $P_3=0.3$、$E_3[\tau]=21$。有偏 $p\ne q$ 时 $P_i=\frac{1-(q/p)^i}{1-(q/p)^N}$，$E_i[\tau]=\frac{i-NP_i}{q-p}=\frac{i}{q-p}-\frac{N}{q-p}\cdot\frac{1-(q/p)^i}{1-(q/p)^N}$；$p=0.4,i=3,N=10$ 时 $P_3\approx0.0419$、$E_3[\tau]\approx12.9044$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}公平赌博用 $X_n$ 与 $X_n^2-n$ 两个鞅得到 $P_i=i/N$ 与 $E_i[\tau]=i(N-i)$；有偏时用指数鞅 $(q/p)^{X_n}$ 求命中概率、用带漂移鞅 $X_n-(p-q)n$ 求期望时长，核心是停止过程有界从而可选停时合法。
+\figph{\begin{tikzpicture}[>=Stealth, x=0.5cm, y=0.42cm, every node/.style={font=\small}]
+  \draw[red, very thick] (-0.6,0) -- (15.6,0);
+  \draw[teal, very thick] (-0.6,10) -- (15.6,10);
+  \node[red, above] at (0.6,0) {破产吸收壁 $0$};
+  \node[teal, above] at (1.6,10) {目标吸收壁 $N=10$};
+  \node[gray, below] at (13.4,0) {时间 $n$};
+  \draw[blue, thick] (0,3) -- (1,4) -- (2,3) -- (3,2) -- (4,3) -- (5,4) -- (6,5) -- (7,4)
+    -- (8,5) -- (9,6) -- (10,7) -- (11,8) -- (12,9) -- (13,10);
+  \fill[orange] (0,3) circle (2.4pt);
+  \node[orange, above left] at (0,3) {起点 $i=3$};
+  \node[anchor=west] at (7.4,3.7) {$P_i=i/N=3/10$};
+  \node[anchor=west] at (7.4,2.6) {$E_i[\tau]=i(N-i)=21$};
+  \node[gray, anchor=west] at (7.4,1.5) {有偏 $p=0.4$：$P_3\approx0.0419$};
+\end{tikzpicture}}{赌徒破产：0 与 N 两道吸收壁（i=3，N=10）}{fig:p02}
+\FloatBarrier
+\topichead{P03\quad 圆桌放硬币：中心对称的必胜策略}{P03\quad 圆桌放硬币:中心对称的必胜策略}
+{\small\color{gray}标签：Brainteaser-NonProb\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}有一张足够大的圆形桌子和足够多枚完全相同、大小相同的圆形硬币。两名玩家轮流把一枚硬币平放在桌面上；硬币必须完全落在桌面内，且不能与任何已放硬币重叠。不能合法落子者输。先手是否存在必胜策略？若存在，请给出策略并严格证明其合法性，同时说明论证用到了哪些关于圆桌和硬币的假设，以及这些假设失效时结论为何可能改变。
+\begin{trapbox}\textbf{直觉陷阱：}很多人以为后手可以“模仿”先手从而必胜，或认为连续平面上的博弈不可能被简单配对策略破解；模仿论证若不先占据对称中心，会碰到一枚硬币恰好落在自己镜像点（固定点）上的问题。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}先手第一步占据圆桌唯一的中心点，把桌面变成关于该点对称的棋盘；之后每当对手放一枚，就在其关于圆心的中心对称位置放一枚。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设圆桌圆心为 $O$、半径为 $R$，硬币半径为 $r$。假设 $r\le R$（保证先手能把第一枚硬币整个放在圆心），桌面为关于 $O$ 中心对称的圆盘，硬币为全等刚性圆盘、只能平放且不可重叠，桌面没有洞或其他障碍物。
+\item 先手第一手把一枚硬币放在圆心 $O$。该硬币本身是关于 $O$ 中心对称的区域。
+\item 此后采用配对策略：若后手把硬币放在中心 $P$（$P\ne O$），先手立即把硬币放在 $P$ 关于 $O$ 的中心对称点 $P'$（$O$ 是 $PP'$ 的中点，$OP'=OP$）。证明合法性： (a) 因桌面是关于 $O$ 中心对称的圆盘，把完全位于桌内的后手硬币关于 $O$ 对称，所得硬币也完全位于桌内，故 $P'$ 处可放； (b) 若 $P'$ 处的新硬币与某枚已放硬币 $C$ 重叠，则把图形关于 $O$ 作中心对称，$P$ 处后手刚放的硬币就会与 $C$ 的对称硬币 $C'$ 重叠；而此前除圆心硬币外的所有硬币都是成对中心对称放置的，所以 $C'$ 已在桌面上，这与后手落在 $P$ 处合法矛盾； (c) 若 $P'$ 处硬币与圆心硬币重叠，对称后 $P$ 处硬币也与圆心硬币重叠，这同样与后手落子合法矛盾（也可由 $OP=OP'$ 直接看出）。
+\item 因此后手每走一步，先手总能合法回应一步，先手永远不会先无子可下。还需排除无限对局：每枚硬币面积为 $\pi r^2$，所有硬币互不重叠且全部位于面积为 $\pi R^2$ 的桌面内，所以最多只能放 $\lfloor \pi R^2/(\pi r^2)\rfloor=\lfloor(R/r)^2\rfloor$ 枚硬币，游戏必在有限步内结束。有限步结束时，先手每次都有回应，故最终先无合法落子的只能是后手，先手必胜。
+\item 假设为何必要：若桌面不是中心对称的（有洞、缺角或形状不对称），对称点 $P'$ 可能落到桌面外；若硬币不全等或允许叠放，对称后的硬币未必与原来的硬币重合，重叠论证失效；若 $r>R$，先手无法把第一枚放在圆心；若允许硬币悬空在桌边外，面积上界不能保证游戏有限，策略分析需另做。题目通常还默认无“和局”或无限落子，而有限面积排除了无限落子。 \textbf{答案：先手存在必胜策略：第一步把硬币放在圆桌圆心 $O$；以后每次把硬币放在对手上一枚关于 $O$ 的中心对称点 $P'$。该点始终合法且不与任何已有硬币重叠，故先手总能回应；又因桌面面积有限，游戏必在有限步内终止于后手无合法落子，先手必胜。关键假设为桌面中心对称、硬币全等且能放入圆心、硬币不可重叠且面积有限。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}在具有唯一中心对称点的有限几何棋盘上，先占对称中心可把对手的每一步配对成自己的合法回应——这种配对策略把“先手是否有必胜策略”的抽象问题变成了可构造的必胜证明。
+\figph{\begin{tikzpicture}[>=Stealth]
+  \draw[thick, fill=gray!8] (0,0) circle (2.05cm);
+  \draw[dashed, gray!70] (-2.05,0) -- (2.05,0) (0,-2.05) -- (0,2.05);
+  \draw[dashed, orange!85!black, thick] (215:1.22) -- (35:1.22);
+  \draw[->, orange!85!black] (35:0.65) arc (35:-145:0.65);
+  \node[orange!85!black, font=\small] at (0.85,-0.55) {$180^\circ$};
+  \draw[thick, blue, fill=blue!20] (0,0) circle (0.38cm) node{\small 先1};
+  \draw[thick, red, fill=red!18] (35:1.22) circle (0.38cm) node{\small $P$};
+  \draw[thick, teal, fill=teal!20] (215:1.22) circle (0.38cm) node{\small $P'$};
+  \node[draw, rounded corners, align=left, anchor=west, font=\small, inner sep=6pt] at (2.55,0)
+    {\textbf{确定性必胜证明}\\
+     1. 先手占圆心 $O$，锁定对称中心\\
+     2. 对手落 $P$，我方落对称点 $P'=-P$\\
+     3. 空位恒成对存在 $\Rightarrow$ 先手必胜};
+\end{tikzpicture}}{圆桌放硬币：中心对称配对策略（非概率构造证明）}{fig:p03}
+\FloatBarrier
+\topichead{P04\quad 三张红黑牌：看到红面后另一面是红的概率}{P04\quad 三张红黑牌:看到红面后另一面是红的概率}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}三张外观相同的卡片：一张两面都是红色（RR），一张一面红一面黑（RB），一张两面都是黑色（BB）。随机抽取一张卡片，并随机选择一面朝上放在桌上，你看到朝上的那面是红色。求这张卡片另一面也是红色的概率。
+\begin{trapbox}\textbf{直觉陷阱：}常见错误是认为“看到的红面要么来自 RR 要么来自 RB，两张牌等可能，所以概率是 1/2”。这种想法把“抽到哪张牌”当成条件后的等可能结果，却忽略了在 RB 牌上只有 1/2 概率看到红面，而在 RR 牌上必然看到红面；观察到红面后 RR 的后验概率应被其更高的似然加权放大。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}把样本空间按“面”而不是按“牌”来数：三张牌共有 3 个红面，随机抽牌并随机选择朝上面时，这 3 个红面等可能被看到；其中 2 个属于 RR。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 记事件 $R$=朝上的面为红色，$D$=抽到的是双红牌 RR。先验 $P(RR)=P(RB)=P(BB)=1/3$；随机选一面朝上，因此 $P(R\mid RR)=1$，$P(R\mid RB)=1/2$，$P(R\mid BB)=0$。
+\item 用贝叶斯公式：$P(D\mid R)=\frac{P(R\mid D)P(D)}{P(R\mid RR)P(RR)+P(R\mid RB)P(RB)+P(R\mid BB)P(BB)}=\frac{1\cdot(1/3)}{1\cdot(1/3)+(1/2)\cdot(1/3)+0}=\frac{1/3}{1/2}=\frac23$。
+\item 等价计数法：三张牌共有 3 个红面——RR 的两个红面和 RB 的一个红面；随机抽牌并随机选择朝上的一面时，全部 6 个面等可能成为朝上的面。已知朝上为红色后，样本点缩小为 3 个红面，其中 2 个属于 RR（另一面为红），1 个属于 RB（另一面为黑），所以另一面也是红色的概率为 $2/3$。
+\item 指出 $1/2$ 的来源：若错误地认为“在已知看到红面的条件下，抽到 RR 或 RB 的概率各 1/2”，相当于把 RB 的“红面朝上”与 RR 的“红面朝上”赋予相同权重，忽略了 RR 有两个红面、看到红面的可能性是 RB 的两倍；或者错误地直接对三张牌做无权重计数（RR 和 RB 并不是条件后的等可能结果）。 \textbf{答案：另一面也是红色的概率为 $\frac{2}{3}$（即 $P(\text{另一面红}\mid\text{朝上红})=2/3$）。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}条件概率要按观测的似然加权：对“看到红面”而言 RR 的似然是 RB 的两倍；把样本空间按“面”（3 个红面等可能）而非按“牌”计数，可直接得到 $2/3$。
+\figph{\begin{tikzpicture}[>=Stealth,
+  bx/.style={draw, rounded corners=3pt, font=\small, inner sep=4pt}]
+  \node[bx] (R) at (0,0) {总体 $10^4$};
+  \node[bx, blue] (D) at (2.2,1.1) {患病 $D$ (100)};
+  \node[bx] (ND) at (2.2,-1.1) {健康 $\bar D$ (9900)};
+  \node[bx, teal, fill=teal!12] (TP) at (5.3,1.7) {真阳 $+$：95};
+  \node[bx, gray] (FN) at (5.3,0.55) {假阴 $-$：5};
+  \node[bx, red, fill=red!12] (FP) at (5.3,-0.55) {假阳 $+$：495};
+  \node[bx, gray] (TN) at (5.3,-1.7) {真阴 $-$：9405};
+  \draw[->, blue] (R) -- node[above left]{\small 1\%} (D);
+  \draw[->] (R) -- node[below left]{\small 99\%} (ND);
+  \draw[->, teal] (D) -- node[above]{\small 95\%} (TP);
+  \draw[->, gray] (D) -- node[below]{\small 5\%} (FN);
+  \draw[->, red] (ND) -- node[above]{\small 5\%} (FP);
+  \draw[->, gray] (ND) -- node[below]{\small 95\%} (TN);
+  \node[bx, orange!85!black, fill=orange!10, align=center] (P) at (8.4,0.55)
+    {\textbf{后验} $P(D|+)$\\$\frac{95}{95+495}\approx\mathbf{16.1\%}$};
+  \draw[->, dashed, teal] (TP.east) -- (P.north west);
+  \draw[->, dashed, red] (FP.east) -- (P.south west);
+\end{tikzpicture}}{两阶段贝叶斯概率树：后验 95/(95+495) \ensuremath{\approx} 16.1\%}{fig:p04}
+\FloatBarrier
+\topichead{P05\quad 两两独立却不相互独立}{P05\quad 两两独立却不相互独立}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}独立抛掷两枚公平硬币，令 $X,Y\in\{0,1\}$ 分别表示第一、第二枚是否为正面（正面=1，反面=0），并令 $Z=X\oplus Y$（模 2 加法，即两枚结果不同时 $Z=1$，相同时 $Z=0$）。定义事件 $A=\{X=1\}$，$B=\{Y=1\}$，$C=\{Z=1\}$。 (1) 验证 $A,B,C$ 两两独立； (2) 判断 $A,B,C$ 是否相互独立，并计算 $P(A\cap B\cap C)$ 与 $P(A\cup B\cup C)$； (3) 若有人由两两独立错误地推出 $P(A\cup B\cup C)=1-(1-\frac12)^3=\frac78$，指出错误所在。
+\begin{trapbox}\textbf{直觉陷阱：}学生容易记住“两两独立等于独立”或把两个事件的乘法公式反复套到三个事件上，觉得每对都满足 $P(E_iE_j)=P(E_i)P(E_j)$ 就足以用补集乘积 $P(\cup)=1-\prod(1-P)$；但三个事件的联合分布不由两两边缘决定，第三个事件可能恰好抵消前两个事件的乘积结构。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}列出 $(X,Y)$ 的 4 个等可能结果 $(0,0),(0,1),(1,0),(1,1)$ 及对应 $(A,B,C)$ 的真值，直接数两两交集与三重交集的概率。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 联合样本空间：$(X,Y)$ 等可能取 $(0,0),(0,1),(1,0),(1,1)$，各概率 $1/4$。$P(A)=P(X=1)=1/2$，$P(B)=P(Y=1)=1/2$；$Z=1$ 在 $(0,1),(1,0)$ 两种结果发生，故 $P(C)=1/2$。
+\item 两两交集：$P(A\cap B)=P(X=1,Y=1)=1/4=P(A)P(B)$；$P(A\cap C)$ 要求 $X=1$ 且 $X\ne Y$，只有 $(1,0)$，概率 $1/4=P(A)P(C)$；$P(B\cap C)$ 要求 $Y=1$ 且 $X\ne Y$，只有 $(0,1)$，概率 $1/4=P(B)P(C)$。故三对事件均两两独立。
+\item 三重交集：$A\cap B\cap C$ 要求 $X=1,Y=1$ 且 $X\ne Y$，不可能，故 $P(A\cap B\cap C)=0$；而 $P(A)P(B)P(C)=1/8$，两者不等，所以 $A,B,C$ 不相互独立。相互独立要求所有子族的概率都等于边缘概率乘积，特别要求 $P(A\cap B\cap C)=P(A)P(B)P(C)$。
+\item 并集：$A\cup B\cup C$ 的补集是三个事件都不发生。直接数 4 个等可能结果：只有 $(0,0)$ 满足 $A=B=C=0$，故 $P(A\cup B\cup C)=3/4$。也可用容斥：$P(A)+P(B)+P(C)-P(AB)-P(AC)-P(BC)+P(ABC)=\frac32-\frac34+0=\frac34$。错误做法 $1-(1/2)^3=7/8$ 暗用了三个补集相互独立，而这等价于 $A,B,C$ 相互独立；题设只有两两独立，不能推出三重乘积关系。 \textbf{答案：$A,B,C$ 两两独立但不相互独立；$P(A\cap B\cap C)=0\ne1/8$，$P(A\cup B\cup C)=3/4$（不是 $7/8$）。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}两两独立只保证两两交集可乘，不保证三事件联合可乘；$P(\cup)=1-\prod(1-P_i)$ 需要相互独立（或补事件相互独立），一般情况下必须用容斥原理。
+\figph{\begin{tikzpicture}[>=Stealth]
+  \draw[thick, fill=gray!8] (0,0) circle (2.05cm);
+  \draw[dashed, gray!70] (-2.05,0) -- (2.05,0) (0,-2.05) -- (0,2.05);
+  \draw[dashed, orange!85!black, thick] (215:1.22) -- (35:1.22);
+  \draw[->, orange!85!black] (35:0.65) arc (35:-145:0.65);
+  \node[orange!85!black, font=\small] at (0.85,-0.55) {$180^\circ$};
+  \draw[thick, blue, fill=blue!20] (0,0) circle (0.38cm) node{\small 先1};
+  \draw[thick, red, fill=red!18] (35:1.22) circle (0.38cm) node{\small $P$};
+  \draw[thick, teal, fill=teal!20] (215:1.22) circle (0.38cm) node{\small $P'$};
+  \node[draw, rounded corners, align=left, anchor=west, font=\small, inner sep=6pt] at (2.55,0)
+    {\textbf{确定性必胜证明}\\
+     1. 先手占圆心 $O$，锁定对称中心\\
+     2. 对手落 $P$，我方落对称点 $P'=-P$\\
+     3. 空位恒成对存在 $\Rightarrow$ 先手必胜};
+\end{tikzpicture}}{圆桌放硬币：中心对称配对策略（非概率构造证明）}{fig:p05}
+\FloatBarrier
+\topichead{P06\quad 男孩女孩悖论：信息生成方式决定条件概率}{P06\quad 男孩女孩悖论:信息生成方式决定条件概率}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}一个家庭恰有两个孩子，每次出生男女独立且各概率 $1/2$。 (1) 已知“至少有一个男孩”，求两个都是男孩的概率。 (2) 若换一种了解方式：随机遇到这家的一个孩子（两个孩子被遇到的机会均等），发现是男孩，求两个都是男孩的概率；再求“已知老大是男孩”时两个都是男孩的概率。 (3) 比较三种答案并解释为什么信息内容看似相近却结果不同。 (4) 进阶：若已知“至少有一个男孩是星期二出生的”（出生日星期独立且等可能），两个都是男孩的概率是多少？
+\begin{trapbox}\textbf{直觉陷阱：}看到“至少一个男孩”时，很多人的直觉是“另一个孩子独立，所以是 1/2”；或者反过来混淆“至少一个男孩”与“随机选中的孩子是男孩”。关键陷阱是条件事件不同，样本空间被删掉的方式就不同，必须明确信息如何产生，而不能只凭自然语言“有一个男孩”的字面直觉得出结论。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}写出等可能结果 BB、BG、GB、GG（按老大、老二排列）及概率；对“随机遇到一个孩子”则要在“家庭结果\ensuremath{\times}被遇到的孩子”的 8 个等可能组合中条件化；进阶题对“至少一个星期二出生的男孩”求并集概率。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 按（老大，老二）列出四种等可能结果：BB、BG、GB、GG，各概率 $1/4$。
+\item 已知“至少有一个男孩”：排除 GG，剩下 BB、BG、GB 三种等可能结果，故 $P(BB\mid\text{至少一男})=1/3$（不是 $1/2$）。
+\item 随机遇到一个孩子并发现是男孩：可列出 8 个等可能的“孩子被遇到”样本：BB 家有两个男孩均可能被遇到（2 个男孩样本），BG 家有一个男孩（1 个样本），GB 家有一个男孩（1 个样本），GG 家没有男孩样本。在“遇到的是男孩”的 $2+1+1=4$ 个等可能样本中，有 2 个来自 BB，故概率为 $2/4=1/2$。指定“老大是男孩”时只剩 BB、BG，故也是 $1/2$。本质区别：“随机遇到一个男孩”是按孩子数量比例抽样，BB 家被抽中的权重是 BG/GB 家的两倍；而“至少一个男孩”把 BB、BG、GB 家视为等可能。
+\item 进阶“至少一个男孩星期二出生”：设每个孩子为“星期二出生的男孩”的概率为 $(1/2)(1/7)=1/14$，且两孩子独立。条件事件 $E$ 的概率 $P(E)=1-(1-1/14)^2=1-(13/14)^2=27/196$。在 BB 条件下，至少一个男孩星期二出生的概率为 $1-(6/7)^2=13/49$，故 $P(BB\cap E)=\frac14\cdot\frac{13}{49}=\frac{13}{196}$。因此 $P(BB\mid E)=\frac{13/196}{27/196}=\frac{13}{27}\approx0.4815$，既不是 $1/2$ 也不是 $1/3$；这再次说明条件化的是“至少一个满足某属性的男孩”，属性越细，排除的 BG/GB 情况比例会变化，结果也随之改变。 \textbf{答案：(1) $\frac13$； (2) 随机遇到一个孩子是男孩时 $\frac12$，已知老大是男孩时 $\frac12$； (3) 差异来自信息筛选机制（按家庭筛选还是按孩子加权抽样）； (4) $\frac{13}{27}$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}条件概率取决于条件事件如何定义与抽样：“至少一个男孩”按家庭等可能筛选得 $1/3$，“随机遇到的是男孩”按孩子加权得 $1/2$；写全等可能样本空间再条件化可避免语感陷阱。
+\figph{\begin{tikzpicture}[>=Stealth,
+  bx/.style={draw, rounded corners=3pt, font=\small, inner sep=4pt}]
+  \node[bx] (R) at (0,0) {总体 $10^4$};
+  \node[bx, blue] (D) at (2.2,1.1) {患病 $D$ (100)};
+  \node[bx] (ND) at (2.2,-1.1) {健康 $\bar D$ (9900)};
+  \node[bx, teal, fill=teal!12] (TP) at (5.3,1.7) {真阳 $+$：95};
+  \node[bx, gray] (FN) at (5.3,0.55) {假阴 $-$：5};
+  \node[bx, red, fill=red!12] (FP) at (5.3,-0.55) {假阳 $+$：495};
+  \node[bx, gray] (TN) at (5.3,-1.7) {真阴 $-$：9405};
+  \draw[->, blue] (R) -- node[above left]{\small 1\%} (D);
+  \draw[->] (R) -- node[below left]{\small 99\%} (ND);
+  \draw[->, teal] (D) -- node[above]{\small 95\%} (TP);
+  \draw[->, gray] (D) -- node[below]{\small 5\%} (FN);
+  \draw[->, red] (ND) -- node[above]{\small 5\%} (FP);
+  \draw[->, gray] (ND) -- node[below]{\small 95\%} (TN);
+  \node[bx, orange!85!black, fill=orange!10, align=center] (P) at (8.4,0.55)
+    {\textbf{后验} $P(D|+)$\\$\frac{95}{95+495}\approx\mathbf{16.1\%}$};
+  \draw[->, dashed, teal] (TP.east) -- (P.north west);
+  \draw[->, dashed, red] (FP.east) -- (P.south west);
+\end{tikzpicture}}{两阶段贝叶斯概率树：后验 95/(95+495) \ensuremath{\approx} 16.1\%}{fig:p06}
+\FloatBarrier
+\topichead{P07\quad 不相关不等于独立：零协方差仍可完全依赖}{P07\quad 不相关不等于独立:零协方差仍可完全依赖}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}设 $X\sim U[-1,1]$，令 $Y=X^2$。 (1) 求 $E[X],E[Y],E[XY]$、$\mathrm{Cov}(X,Y)$ 与相关系数 $\rho(X,Y)$。 (2) 判断 $X,Y$ 是否独立，并给出一个具体的概率等式验证。 (3) 举例说明“联合正态”时零相关与独立的关系，并指出本题提醒的常见误区。
+\begin{trapbox}\textbf{直觉陷阱：}学生常把“不相关（相关系数为 0）”直接当成“独立”，或者看到 $E[XY]=E[X]E[Y]$ 就认为联合分布可乘；相关系数只度量线性关系，$Y=X^2$ 这种强非线性依赖会被 $X$ 的对称分布完全隐藏。另一个反向误区是忘记“联合正态下零相关等价于独立”需要联合正态这一前提。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}$X$ 的密度关于 0 对称，$X^3$ 是奇函数；独立性需要所有事件都满足乘积等式，找一个 $Y$ 完全由 $X$ 决定的集合即可反驳。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item $X\sim U[-1,1]$ 的密度为 $1/2$，故 $E[X]=0$。$E[Y]=E[X^2]=\int_{-1}^1 x^2\cdot\frac12\,dx=\frac13$。$E[XY]=E[X^3]=0$（奇函数在对称区间积分为 0）。因此 $\mathrm{Cov}(X,Y)=E[XY]-E[X]E[Y]=0$，且方差非零，故 $\rho(X,Y)=0$。
+\item 但 $X,Y$ 不独立：$Y$ 由 $X$ 完全决定。例如取事件 $\{X>1/2\}$ 与 $\{Y>1/4\}$：$P(X>1/2)=1/4$，$P(Y>1/4)=P(|X|>1/2)=1/2$，而 $P(X>1/2,Y>1/4)=P(X>1/2)=1/4\ne\frac14\cdot\frac12=\frac18$，所以不独立。
+\item 若 $(X,Y)$ 服从联合正态分布，则 $\mathrm{Cov}(X,Y)=0$ 等价于 $X,Y$ 独立（由联合密度分解或特征函数可得）；但本题 $Y=X^2$ 显然不是联合正态，不能套用该结论。
+\item 常见误区：把 $E[XY]=E[X]E[Y]$ 与 “$X,Y$ 独立” 混为一谈；独立 $\Rightarrow$ 不相关，但反向不成立。相关系数只捕捉线性依赖，非线性依赖（如平方）完全可以有零协方差。 \textbf{答案：$E[X]=0$，$E[Y]=1/3$，$E[XY]=0$，$\mathrm{Cov}(X,Y)=0$，$\rho(X,Y)=0$；但 $X,Y$ 不独立（例如 $P(X>1/2,Y>1/4)=1/4\ne1/8$）。联合正态时零相关才等价于独立。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}独立 $\Rightarrow$ 不相关；不相关 $\not\Rightarrow$ 独立。相关系数只捕捉线性关系，$Y=X^2$ 借助对称性可做到零相关却完全依赖；只有联合正态等特殊分布才有“零相关 $\Leftrightarrow$ 独立”。
+\FloatBarrier
+\topichead{P08\quad 假阳性：90\% 准确率为何仍只有 8.33\% 真患病}{P08\quad 假阳性:90\% 准确率为何仍只有 8.33\% 真患病}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}某疾病在人群中的患病率为 1\%。某种检测的灵敏度为 90\%（患病者检测阳性的概率），特异度为 90\%（未患病者检测阴性的概率）。某人检测结果为阳性。 (1) 求此人确实患病的概率。 (2) 若人群患病率改为 10\%，重算该概率并比较。 (3) 解释为什么即使灵敏度与特异度都高达 90\%，阳性结果仍可能大概率是假阳性。
+\begin{trapbox}\textbf{直觉陷阱：}最典型的基率谬误是把 $P(+\mid D)=0.9$ 直接当成 $P(D\mid +)=0.9$，甚至觉得“90\% 准确率”意味着阳性几乎肯定有病；但检测结果是在按患病率加权之前给出的，海量健康人中的 $10\%$ 假阳性会在绝对人数上压倒极少数的真阳性。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}用全概率公式计算 $P(+)=P(+\mid D)P(D)+P(+\mid\bar D)P(\bar D)$，再用贝叶斯公式求 $P(D\mid +)$；可先假设 10000 人做“自然频率”计数。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设 $D$=患病，$+$=阳性。已知 $P(D)=0.01$，$P(+\mid D)=0.90$，$P(-\mid\bar D)=0.90$，故 $P(+\mid\bar D)=0.10$，$P(\bar D)=0.99$。
+\item 全概率公式：$P(+)=0.90\times0.01+0.10\times0.99=0.009+0.099=0.108$。
+\item 贝叶斯公式：$P(D\mid +)=\frac{0.90\times0.01}{0.108}=\frac{0.009}{0.108}=\frac{1}{12}\approx8.33\%$；即阳性者中约 $91.67\%$ 是假阳性。
+\item 自然频率：10000 人中约 100 人患病，其中 90 人真阳性；9900 人健康，其中 $10\%$ 即 990 人假阳性；阳性总数 1080 人，真正患病 90 人，比例 $90/1080=1/12$。
+\item 若患病率改为 10\%：$P(+)=0.9\times0.1+0.1\times0.9=0.18$，$P(D\mid +)=0.09/0.18=1/2=50\%$。患病率从 $1\%$ 升到 $10\%$ 时，阳性预测值从 $8.33\%$ 升到 $50\%$，说明基率（先验）极端重要。
+\item 解释：假阳性的绝对数量来自占 $99\%$ 的健康人群，基数大；即使假阳性率只有 $10\%$，也产生占总人口 $0.099$ 的假阳性，高于真阳性的 $0.009$。灵敏度高只保证“有病能查出来”，不保证“查出阳性就有病”。 \textbf{答案：(1) $\frac{1}{12}\approx8.33\%$； (2) 患病率为 $10\%$ 时为 $50\%$； (3) 阳性预测值由先验患病率与两类错误率共同决定，低患病率下大量健康人的假阳性会在人数上超过真阳性。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}$P(D\mid +)=\frac{\text{灵敏度}\cdot\text{患病率}}{\text{灵敏度}\cdot\text{患病率}+(1-\text{特异度})(1-\text{患病率})}$；不能把 $P(+\mid D)$ 与 $P(D\mid +)$ 混为一谈，基率低时假阳性占主导。
+\figph{\begin{tikzpicture}[>=Stealth,
+  bx/.style={draw, rounded corners=3pt, font=\small, inner sep=4pt}]
+  \node[bx] (R) at (0,0) {总体 $10^4$};
+  \node[bx, blue] (D) at (2.2,1.1) {患病 $D$ (100)};
+  \node[bx] (ND) at (2.2,-1.1) {健康 $\bar D$ (9900)};
+  \node[bx, teal, fill=teal!12] (TP) at (5.3,1.7) {真阳 $+$：95};
+  \node[bx, gray] (FN) at (5.3,0.55) {假阴 $-$：5};
+  \node[bx, red, fill=red!12] (FP) at (5.3,-0.55) {假阳 $+$：495};
+  \node[bx, gray] (TN) at (5.3,-1.7) {真阴 $-$：9405};
+  \draw[->, blue] (R) -- node[above left]{\small 1\%} (D);
+  \draw[->] (R) -- node[below left]{\small 99\%} (ND);
+  \draw[->, teal] (D) -- node[above]{\small 95\%} (TP);
+  \draw[->, gray] (D) -- node[below]{\small 5\%} (FN);
+  \draw[->, red] (ND) -- node[above]{\small 5\%} (FP);
+  \draw[->, gray] (ND) -- node[below]{\small 95\%} (TN);
+  \node[bx, orange!85!black, fill=orange!10, align=center] (P) at (8.4,0.55)
+    {\textbf{后验} $P(D|+)$\\$\frac{95}{95+495}\approx\mathbf{16.1\%}$};
+  \draw[->, dashed, teal] (TP.east) -- (P.north west);
+  \draw[->, dashed, red] (FP.east) -- (P.south west);
+\end{tikzpicture}}{两阶段贝叶斯概率树：后验 95/(95+495) \ensuremath{\approx} 16.1\%}{fig:p08}
+\FloatBarrier
+\topichead{P09\quad 柯西分布：对称却没有期望}{P09\quad 柯西分布:对称却没有期望}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}设随机变量 $X$ 的概率密度为 $f(x)=\frac{1}{\pi(1+x^2)}$，$x\in\mathbb R$（标准柯西分布）。 (1) 说明 $f$ 关于 0 对称，并检查 $f$ 确实为合法密度。 (2) 判断 $E[X]$ 是否存在（按通常期望定义：需 $E|X|<\infty$）；若不存在，解释“对称所以期望为 0”的推理错在哪里。 (3) 设 $X_1,\dots,X_n$ 独立同分布于该分布，讨论样本均值 $\bar X_n$ 随 $n$ 的行为，并指出大数定律在此的角色。
+\begin{trapbox}\textbf{直觉陷阱：}看到偶函数密度就写 $E[X]=\int_{-\infty}^{\infty}x f(x)\,dx=0$，把“截断对称积分为 0”误当成 Lebesgue 期望存在；实际上正负尾部的绝对积分各自发散到无穷，无穷减无穷没有定义。这个陷阱在金融肥尾模型中尤其重要：对称不等于有零均值，期望和方差都可能不存在。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}计算 $E|X|=\int_{-\infty}^{\infty}|x|f(x)\,dx=2\int_0^{\infty}\frac{x}{\pi(1+x^2)}\,dx$，作代换 $u=1+x^2$ 观察对数发散；再利用特征函数 $\varphi(t)=e^{-|t|}$ 得到独立和的分布。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 合法性：$f(x)>0$，且 $\int_{-\infty}^{\infty}\frac{dx}{\pi(1+x^2)}=\frac1\pi[\arctan x]_{-\infty}^{\infty}=\frac1\pi(\frac\pi2+\frac\pi2)=1$；且 $f(-x)=f(x)$，密度关于 0 对称。
+\item 计算绝对矩：$E|X|=\int_{-\infty}^{\infty}\frac{|x|}{\pi(1+x^2)}\,dx=\frac{2}{\pi}\int_0^{\infty}\frac{x}{1+x^2}\,dx=\frac1\pi[\ln(1+x^2)]_0^{\infty}=+\infty$。期望存在要求正负部分都可积（$E|X|<\infty$），因此 $E[X]$ 不存在（不定义），不能说等于 0。
+\item 对称积分的误导：对任意有限 $M$，$\int_{-M}^{M}x f(x)\,dx=0$（奇函数），但这只是截断对称积分；分开看正半轴与负半轴，两者都是 $+\infty$。柯西主值 $\lim_{M\to\infty}\int_{-M}^{M}x f(x)\,dx=0$ 存在，但 Lebesgue 期望不存在。类似地，尾部 $f(x)\sim1/(\pi x^2)$ 导致 $E[X^2]=\infty$。
+\item 样本均值：标准柯西分布的特征函数为 $\varphi(t)=E[e^{itX}]=e^{-|t|}$，故 $S_n=\sum_{i=1}^nX_i$ 的特征函数为 $e^{-n|t|}$，即 $S_n$ 服从位置 0、尺度 $n$ 的柯西分布；$\bar X_n=S_n/n$ 仍服从标准柯西分布，与单个 $X$ 同分布。因此 $\bar X_n$ 不会依概率收敛到常数 0：无论 $n$ 多大，它落在任意大区间外的概率都保持不变。大数定律要求有限期望（或相应可积性/尾部条件），这里被违反。 \textbf{答案：$f$ 是合法且关于 0 对称的密度，但 $E|X|=+\infty$，所以 $E[X]$ 不存在（不能写成 0），$E[X^2]$ 也不存在；独立同分布样本均值 $\bar X_n$ 仍服从标准柯西分布，不收敛到 0。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}期望存在必须检查绝对可积 $E|X|<\infty$；对称只给出截断积分为 0（柯西主值），不能代替期望；柯西分布的样本均值仍同分布，是两个经典概率直觉失效的反例。
+\figph{\begin{tikzpicture}[>=Stealth, x=0.95cm, y=1cm]
+  \draw[->] (-4.4,0) -- (4.5,0) node[right]{\small $x$};
+  \draw[dashed, gray] (0,-0.15) -- (0,2.8);
+  \fill[red!25] plot[domain=1.8:4.2, samples=25] (\x,{2.39*(1+\x*\x/3)^(-2)})
+    -- plot[domain=4.2:1.8, samples=25] (\x,{2.60*exp(-\x*\x/2)}) -- cycle;
+  \fill[red!25] plot[domain=-4.2:-1.8, samples=25] (\x,{2.39*(1+\x*\x/3)^(-2)})
+    -- plot[domain=-1.8:-4.2, samples=25] (\x,{2.60*exp(-\x*\x/2)}) -- cycle;
+  \draw[blue, very thick, domain=-4.2:4.2, samples=70] plot (\x,{2.60*exp(-\x*\x/2)});
+  \draw[red, very thick, domain=-4.2:4.2, samples=70] plot (\x,{2.39*(1+\x*\x/3)^(-2)});
+  \foreach \x/\lab in {-3/-3\sigma,-2/-2\sigma,0/0,2/+2\sigma,3/+3\sigma}
+    \node[below, font=\small] at (\x,0) {$\lab$};
+  \node[blue, font=\small, anchor=west] at (1.5,2.45) {正态 $N(0,1)$};
+  \node[red, font=\small, anchor=west] at (1.5,2.0) {$t(\mathrm{df}=3)$ 厚尾};
+  \draw[->, red] (3.2,1.05) -- (2.8,0.22);
+  \node[red, font=\small, align=center] at (3.2,1.35) {厚尾超额};
+  \node[draw=orange!80!black, fill=orange!10, rounded corners, font=\small, align=left]
+    at (-2.75,2.2) {峰度/四阶矩仅在\\$\mathrm{df}>4$ 时存在};
+\end{tikzpicture}}{厚尾对比：正态 N(0,1) 与 Student-t (df=3)}{fig:p09}
+\FloatBarrier
+\topichead{P10\quad 三门问题（Monty Hall）：换门为何是 2/3}{P10\quad 三门问题（Monty Hall）:换门为何是 2/3}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}有三扇关闭的门，一辆车随机等可能地在某一扇门后，其余两扇门后各是一只山羊。你选定 1 号门后，主持人（知道车在哪、且绝不会打开有车的门）从另外两扇门中打开一扇有山羊的门；当两扇门后都是山羊时，他以 $1/2$ 概率随机打开其中一扇。假设主持人打开了 3 号门且是山羊，并问你是否改选剩下的 2 号门。 (1) 求车在 1 号门与在 2 号门后的条件概率； (2) 换门策略的获胜概率是多少？ (3) 说明主持人“有选择时随机开门”的规则如何影响条件概率；若他按固定偏好开门（例如总优先开编号较大的羊门），答案会怎样变化？不指定规则时换门的无条件胜率是否仍为 $2/3$？
+\begin{trapbox}\textbf{直觉陷阱：}认为“剩下两扇门概率各 1/2，换不换都一样”，把主持人的动作当成随机独立事件；实际上主持人知道车的位置并刻意避开有车的门，他打开 3 号门这一行为本身提供了信息，其条件概率取决于主持人有选择时的开门规则。若规则未明确，条件答案可能不唯一，必须先建模。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}枚举车在 1、2、3 号门的三种等可能先验情况，分别看主持人会打开哪扇门；注意车在 1 号门时主持人有选择余地（各 $1/2$），而车在 2 号门时他只能开 3 号门。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 在标准规则下：主持人总打开一扇羊门；当你的首选门后有车（他可开 2 或 3）时，他以 $1/2$ 概率随机选一扇打开；其他情况下他被迫打开唯一可开的羊门。记事件 $H$=主持人打开 3 号门。
+\item 枚举车的位置（先验各 $1/3$）：(a) 车在 1 号：主持人可在 2、3 中随机开，$P(H\mid 1)=\frac12$；(b) 车在 2 号：主持人不能开 2（有车），只能开 3，$P(H\mid 2)=1$；(c) 车在 3 号：主持人不能开 3（有车），故 $P(H\mid 3)=0$。
+\item 贝叶斯：$P(H)=\frac13\cdot\frac12+\frac13\cdot1+\frac13\cdot0=\frac16+\frac13=\frac12$。于是 $P(\text{车在1}\mid H)=\frac{\frac13\cdot\frac12}{\frac12}=\frac13$，$P(\text{车在2}\mid H)=\frac{\frac13\cdot1}{\frac12}=\frac23$，$P(\text{车在3}\mid H)=0$。也可用“初选正确的总概率 $\frac13$ 不变，初选错误的总概率 $\frac23$ 集中到唯一未开的可换门”快速理解。
+\item 换门：坚持 1 号门的获胜概率为 $1/3$；改选 2 号门的获胜概率为 $2/3$，故换门使胜率翻倍。
+\item 规则影响：若主持人有固定偏好，例如“能开 3 号就开 3 号，否则开 2 号”，则在车分别位于 1、2、3 号时，$P(H\mid1)=1$、$P(H\mid2)=1$、$P(H\mid3)=0$；观察到开 3 号后 $P(\text{车在1}\mid H)=P(\text{车在2}\mid H)=1/2$，此时换门与不换条件胜率相同，均为 $1/2$。但事先决定“总换门”的无条件胜率仍为 $2/3$（车在 2 或 3 号时换门赢，共占 $2/3$），因为主持人的规则不会改变车位置的先验分布。若主持人不一定开羊门或不一定给换门机会，则只能重新建立规则模型。 \textbf{答案：(1) 标准“有选择时随机开门”规则下 $P(\text{车在1}\mid\text{开3号羊门})=1/3$，$P(\text{车在2}\mid\text{开3号羊门})=2/3$； (2) 换门获胜概率为 $2/3$，不换为 $1/3$； (3) 固定偏好规则下观察到开 3 号门后条件概率可变为 $1/2$ 对 $1/2$，但“总换门”的无条件胜率仍为 $2/3$；关键是主持人总开羊门且规则需明确。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}三门问题的 $2/3$ 来自主持人必然避开有车的门：初选门正确的先验概率 $1/3$ 保持不变，其余 $2/3$ 集中到唯一可换的未开门；若主持人在有选择时的开门规则不明确，观察特定门后的条件概率会变，但无条件换门胜率仍为 $2/3$。
+\figph{\begin{tikzpicture}[>=Stealth,
+  bx/.style={draw, rounded corners=3pt, font=\small, inner sep=4pt}]
+  \node[bx] (R) at (0,0) {总体 $10^4$};
+  \node[bx, blue] (D) at (2.2,1.1) {患病 $D$ (100)};
+  \node[bx] (ND) at (2.2,-1.1) {健康 $\bar D$ (9900)};
+  \node[bx, teal, fill=teal!12] (TP) at (5.3,1.7) {真阳 $+$：95};
+  \node[bx, gray] (FN) at (5.3,0.55) {假阴 $-$：5};
+  \node[bx, red, fill=red!12] (FP) at (5.3,-0.55) {假阳 $+$：495};
+  \node[bx, gray] (TN) at (5.3,-1.7) {真阴 $-$：9405};
+  \draw[->, blue] (R) -- node[above left]{\small 1\%} (D);
+  \draw[->] (R) -- node[below left]{\small 99\%} (ND);
+  \draw[->, teal] (D) -- node[above]{\small 95\%} (TP);
+  \draw[->, gray] (D) -- node[below]{\small 5\%} (FN);
+  \draw[->, red] (ND) -- node[above]{\small 5\%} (FP);
+  \draw[->, gray] (ND) -- node[below]{\small 95\%} (TN);
+  \node[bx, orange!85!black, fill=orange!10, align=center] (P) at (8.4,0.55)
+    {\textbf{后验} $P(D|+)$\\$\frac{95}{95+495}\approx\mathbf{16.1\%}$};
+  \draw[->, dashed, teal] (TP.east) -- (P.north west);
+  \draw[->, dashed, red] (FP.east) -- (P.south west);
+\end{tikzpicture}}{两阶段贝叶斯概率树：后验 95/(95+495) \ensuremath{\approx} 16.1\%}{fig:p10}
+\FloatBarrier
+\topichead{P11\quad 指数分布无记忆性：等过 10 分钟还要再等多久}{P11\quad 指数分布无记忆性:等过 10 分钟还要再等多久}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机过程、马尔可夫链与停时}\par
+\textbf{题目：}设某电子元件寿命 $T$（单位：小时）服从参数 $\lambda=0.1$ 的指数分布，密度 $f(t)=\lambda e^{-\lambda t}$（$t\ge0$）。 (1) 求 $E[T]$ 与 $P(T>t)$，并证明无记忆性 $P(T>s+t\mid T>s)=P(T>t)$。 (2) 一只元件已正常工作 10 小时，求它还能继续正常工作至少 10 小时的概率，以及剩余寿命的期望。 (3) 若有 100 只独立同分布的元件同时工作，求第一只损坏时间的分布与期望，并解释“已经用了 10 小时的旧元件”和“刚出厂的新元件”在剩余寿命上的关系。 (4) 若寿命改为确定性的 20 小时（$T\equiv20$），无记忆性是否还成立？与指数分布对比。
+\begin{trapbox}\textbf{直觉陷阱：}容易把“已工作 10 小时”当作应该“消耗掉”了部分寿命，认为剩余期望是 $E[T]-10=0$ 或“已经老了所以剩余更短”；但对指数分布，无记忆性恰恰给出剩余期望仍为 10 小时。另一个常见错误是把“最早损坏的速率”当成 $\lambda/n$（实际是 $n\lambda$，故最小寿命期望为 $1/(n\lambda)$ 而不是 $n/\lambda$）。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}直接用条件概率定义计算 $P(T>s+t\mid T>s)$；剩余寿命满足 $P(T-s>t\mid T>s)=P(T>t)$。$n$ 个独立指数的最小值用 $P(\min>t)=P(\text{全部}>t)=e^{-n\lambda t}$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 指数分布均值 $E[T]=1/\lambda=10$ 小时，生存函数 $P(T>t)=e^{-\lambda t}=e^{-0.1t}$（$t\ge0$）。
+\item 无记忆性：对 $s,t\ge0$，$P(T>s+t\mid T>s)=\frac{P(T>s+t)}{P(T>s)}=\frac{e^{-\lambda(s+t)}}{e^{-\lambda s}}=e^{-\lambda t}=P(T>t)$。
+\item 已工作 10 小时：还能至少再工作 10 小时的概率为 $P(T>20\mid T>10)=P(T>10)=e^{-1}\approx0.3679$；剩余寿命 $T-10\mid T>10$ 仍服从参数 $0.1$ 的指数分布（由无记忆性），期望仍为 10 小时。过去 10 小时不改变剩余寿命的分布。
+\item $n=100$ 只独立元件同时工作：第一只损坏时间 $M=\min(T_1,\dots,T_{100})$。$P(M>t)=P(\cap_{i=1}^{100}\{T_i>t\})=(e^{-0.1t})^{100}=e^{-10t}$，故 $M\sim\mathrm{Exp}(10)$，$E[M]=1/10=0.1$ 小时（约 6 分钟）。竞争使总故障率相加为 $n\lambda=10$，而不是除以 $n$；旧元件 vs 新元件：指数寿命下，任何时刻尚未损坏的元件，其剩余寿命分布与全新元件完全相同（无记忆性），但 100 只同时工作时最早故障由“最快”的指数竞争决定，故障率相加，所以首故障远早于单只平均寿命。
+\item 若 $T\equiv20$（确定性寿命），取 $s=10,t=15$：$P(T>25\mid T>10)=0$，而 $P(T>15)=1$，不相等，故无记忆性不成立。确定性寿命下，已知已用 10 小时就知道还剩恰好 10 小时；指数分布是连续型中唯一具有无记忆性的分布。 \textbf{答案：(1) $E[T]=10$ 小时，$P(T>t)=e^{-0.1t}$，且 $P(T>s+t\mid T>s)=P(T>t)$； (2) 再工作至少 10 小时的概率为 $e^{-1}\approx0.3679$，剩余期望仍为 10 小时； (3) 100 只中第一只损坏时间服从 $\mathrm{Exp}(10)$，期望 $0.1$ 小时，旧元件的剩余寿命分布与全新元件相同； (4) $T\equiv20$ 时不满足无记忆性（如 $P(T>25\mid T>10)=0\ne P(T>15)=1$）。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}指数分布是连续型的无记忆分布：$P(T>s+t\mid T>s)=P(T>t)$，已等待时间不影响剩余分布；$n$ 个独立 $\mathrm{Exp}(\lambda)$ 的最小值仍服从指数分布且速率为 $n\lambda$（期望 $1/(n\lambda)$）。
+\FloatBarrier
+\topichead{P12\quad 大数定律不是“欠债必还”：比例收敛而次数差发散}{P12\quad 大数定律不是"欠债必还":比例收敛而次数差发散}
+{\small\color{gray}标签：Kaoyan-Trap\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}独立重复抛一枚公平硬币，令 $S_n$ 为 $n$ 次中正面次数，$D_n=S_n-\frac n2$ 为正面次数与一半的偏差。 (1) 大数定律断言什么？正面比例 $S_n/n$ 与 $1/2$ 的偏差是否趋于 0？ (2) $D_n$ 的绝对值是否趋于 0？是否几乎必然趋于 0 或无穷？ (3) 求 $E|D_n|$ 的渐近阶，并用 $n=100$ 与 $n=10000$ 说明“输了很多次下次该赢”的赌徒谬误为何错误。 (4) 若玩家前 100 次全输，第 101 次赢的概率是多少？大数定律如何“纠正”这种偏差？
+\begin{trapbox}\textbf{直觉陷阱：}把“频率趋于 $1/2$”误读为“正面次数与 $n/2$ 的差趋于 0”，于是认为长期抛硬币会“补回”之前的偏差；实际上比例偏差是 $O(n^{-1/2})$，绝对次数差的典型大小以 $\sqrt n$ 速度增长，大数定律靠的是分母 $n$ 变大来稀释偏差，而不是后续结果补偿过去。公平硬币也没有记忆，“连输后该赢”是赌徒谬误。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}大数定律讲的是 $S_n/n\to1/2$，即 $D_n/n\to0$；$D_n$ 的典型大小由二项分布标准差 $\sqrt n/2$ 决定，$E|D_n|$ 用中心极限定理估计。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 大数定律（独立同分布、有限期望）：$\frac{S_n}{n}\to E[X_1]=\frac12$（依概率且几乎必然）。因此比例偏差 $\frac{S_n}{n}-\frac12=\frac{D_n}{n}\to0$。
+\item 但 $D_n=S_n-\frac n2$ 不趋于 0：$E[D_n]=0$，$\mathrm{Var}(D_n)=\mathrm{Var}(S_n)=\frac n4$，标准差 $\frac{\sqrt n}{2}$ 随 $n$ 增长。作为一维对称随机游走，$D_n$ 几乎必然无穷次回到 0，也无穷次远离 0、无界振荡；它不收敛到 0，也不几乎必然趋于无穷。
+\item 由中心极限定理 $\frac{2D_n}{\sqrt n}\Rightarrow N(0,1)$。若 $Z\sim N(0,1)$，则 $E|Z|=\sqrt{2/\pi}$，故 $E|D_n|\sim\frac{\sqrt n}{2}\cdot\sqrt{\frac2\pi}=\sqrt{\frac{n}{2\pi}}$。$n=100$ 时约 $\sqrt{100/(2\pi)}\approx3.99$ 次；$n=10000$ 时约 $39.9$ 次。绝对偏差的典型值随 $n$ 增大，但相对比例偏差分别约 $3.99/100\approx3.99\%$ 与 $39.9/10000\approx0.399\%$，按 $1/\sqrt n$ 缩小。
+\item 第 101 次仍是公平独立抛掷：$P(\text{第101次正面}\mid\text{前100次全反面})=\frac12$。大数定律的“纠正”不是让之后多出正面来抵消前 100 次的 0 个正面（那需要负概率或记忆），而是随 $n$ 增大，历史累计偏差 $D_n$ 的绝对值虽在典型意义下按 $\sqrt n$ 增长，但被更大的 $n$ 稀释，使比例 $S_n/n$ 趋近 $1/2$。因此“欠债必还”在绝对次数上是错的，在比例意义下也只是分母效应。 \textbf{答案：(1) $S_n/n\to1/2$，比例偏差趋于 0； (2) $D_n$ 不趋于 0，$\mathrm{Std}(D_n)=\sqrt n/2\to\infty$，几乎必然无界振荡且无穷次回零； (3) $E|D_n|\sim\sqrt{n/(2\pi)}$，$n=100$ 约 $3.99$、$n=10000$ 约 $39.9$ 次，故不存在“下次该赢”； (4) 第 101 次正面概率仍为 $1/2$，大数定律只是用更大的分母稀释偏差。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}大数定律是 $S_n/n\to p$（相对偏差 $O(n^{-1/2})$），不是 $S_n-np\to0$；典型绝对偏差 $\sim\sqrt{np(1-p)}\cdot\sqrt{2/\pi}$ 反而增大，公平游戏没有记忆，赌徒谬误把分母稀释误当成未来补偿。
+\FloatBarrier
+\topichead{P13\quad 掷骰重掷：支付成本下的最优停止门槛}{P13\quad 掷骰重掷:支付成本下的最优停止门槛}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}你免费掷一枚公平六面骰一次，看到点数后可以选择保留该点数并结束，或支付 1 元后重掷；重掷后仍面临同样选择，可任意次重掷，但每次重掷都支付 1 元。最终净收益 = 保留的点数 \ensuremath{-} 重掷总费用。求最优停止策略与最优期望净收益 $V$；并讨论若规则改为“只允许免费重掷一次”，最优策略和期望收益分别是多少。
+\begin{trapbox}\textbf{直觉陷阱：}直觉上一看到低点就重掷，但容易忽略重掷后仍可能继续面对低点、且每次都要付费；常见错误是把“可无限重掷”的门槛当作单次重掷的期望 $3.5$，或误把“最终总能掷到 6”当成收益 6（忽略等待成本与几何次数）。还有人在计算期望收益时忘记扣除每次重掷的 1 元费用。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}设 $V$ 为一次新掷骰（费用已付清、尚未看到点数）所能带来的最优期望净收益；初始第一次掷骰免费，因此所求即 $V$。掷出 $X$ 后保留得 $X$，花 1 元重掷等价于净得 $V-1$，故 $V=E[\max(X,V-1)]$；先猜一个门槛并验证。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设 $V$ 为“一次新掷骰（费用已付清、尚未看到点数）”所能带来的最优期望净收益；初始第一次掷骰免费，因此所求期望净收益就是 $V$。由于每轮掷骰后的决策只取决于当前点数，最优策略是门槛策略：保留点数 $x\ge c$，把 $x<c$ 重掷。
+\item 看到点数 $X$ 后：保留得 $X$；若花 1 元重掷，之后进入同样的“新掷骰前”状态，净期望为 $V-1$。因此贝尔曼方程为 $V=E[\max(X,V-1)]$，其中 $X$ 在 $\{1,\dots,6\}$ 等可能取值。
+\item 试探门槛：设保留 $4,5,6$、重掷 $1,2,3$（即假设 $V-1=c$ 落在 3 附近）。方程 $V=\frac16[(V-1)+(V-1)+(V-1)+4+5+6]=\frac16(3V+12)$，解得 $6V=3V+12\Rightarrow V=4$。于是 $V-1=3$：面对 1、2 重掷严格优，面对 4、5、6 保留严格优，面对 3 保留与重掷均得 3，无差异。此时 $V=4$ 确实满足贝尔曼方程 $E[\max(X,3)]=\frac16(3+3+3+4+5+6)=4$，故为最优值。
+\item 所以最优门槛为：保留 $4,5,6$；点数 $1,2$ 重掷；点数 3 可保留也可重掷（均最优）。最优期望净收益 $V=4$ 元。（可理解为：重掷一次的“继续价值”为 $V-1=3$ 元，低于 4 就重掷，但需要解出 $V$ 使策略自洽。）
+\item 若只允许免费重掷一次：掷出 $X$ 后重掷的期望为单次掷骰期望 $3.5$，且不再有后续选择或费用；比较 $X$ 与 $3.5$，保留 $4,5,6$，对 $1,2,3$ 重掷。期望收益 $E[\max(X,3.5)]=\frac{4+5+6}{6}+\frac{3}{6}\times3.5=2.5+1.75=4.25=\frac{17}{4}$ 元。可见“可无限次重掷但每次成本 1”的最优净价值 4 元低于“一次免费重掷”的 4.25 元，因为前者每次重掷都要付费；这说明选择权价值要与每次执行的成本比较，不能只看重掷次数多。 \textbf{答案：付费重掷（每次 1 元、可无限次）的最优策略为保留 $4,5,6$、重掷 $1,2$（点数 3 无差异，保留或重掷均最优），最优期望净收益 $V=4$ 元；若只允许免费重掷一次，最优策略为保留 $4,5,6$、重掷 $1,2,3$，期望收益为 $\frac{17}{4}=4.25$ 元。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}带固定成本的最优停止满足贝尔曼方程 $V=E[\max(X,V-c)]$，保留门槛由 $V-c$ 决定；重掷的选择权价值必须扣除每次执行成本，不能把门槛简单等同于单次期望值 $3.5$。
+\figph{\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  \foreach \xx/\yy/\zz in {1/重掷/red, 2/重掷/red, 3/无差异/orange, 4/保留/teal, 5/保留/teal, 6/保留/teal} {
+    \node[draw=\zz, fill=\zz!10, rounded corners=3pt, minimum width=1.05cm, minimum height=0.9cm, align=center]
+      at (\xx*1.18,0) {\textbf{\xx}\,\yy};
+  }
+  \node[orange] at (2.0,1.2) {门槛 $x\ge V-c=3$（3 为无差异）};
+  \node[draw=blue, fill=blue!8, rounded corners=3pt, align=left, anchor=west] at (7.75,-0.15)
+    {贝尔曼方程 $V=E[\max(X,V-c)]$\\$\Rightarrow V=4$ 元\\仅一次免费重掷：$V=4.25$};
+\end{tikzpicture}}{掷骰重掷的最优停止门槛（V=4）}{fig:p13}
+\FloatBarrier
+\topichead{P14\quad 等公交的检验悖论：平均间隔 10 分钟为何等得更久}{P14\quad 等公交的检验悖论:平均间隔 10 分钟为何等得更久}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机过程、马尔可夫链与停时}\par
+\textbf{题目：}某公交线路长期运行，相邻两班车的发车间隔独立地以 $1/2$ 概率为 5 分钟、以 $1/2$ 概率为 15 分钟（长期平均间隔为 10 分钟）。一名乘客在长期稳态下的一个随机时刻到达车站（与时刻表独立）。 (1) 求他到达时落在一个“长间隔（15 分钟）”内的概率，而不是简单认为 $1/2$。 (2) 求他的平均等待时间（到下一班车的时间）。 (3) 若发车间隔是确定性每 10 分钟一班，平均等待时间是多少？若间隔服从参数 $\lambda$ 的指数分布且平均 10 分钟，平均等待时间又是多少？ (4) 解释检验悖论（inspection paradox）并说明“平均间隔 10 分钟所以平均等 5 分钟”为何错。
+\begin{trapbox}\textbf{直觉陷阱：}直觉上“间隔一半是 5 分钟、一半是 15 分钟，平均 10 分钟，所以在随机时刻平均等一半即 5 分钟”；但随机到站更可能落入更长的时间段（长度偏倚/尺寸偏倚），落入 15 分钟间隔的概率与其长度成正比，导致平均等待大于平均间隔的一半（对非确定性分布通常如此）。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}在稳态更新过程中，落入长度为 $L$ 的间隔的概率正比于 $L$：$P(L_{\text{观测}}=\ell)=\ell P(L=\ell)/E[L]$。落入某间隔后，到站时刻在该间隔内均匀，条件平均剩余等待为 $\ell/2$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设间隔 $L$ 独立同分布，$P(L=5)=P(L=15)=1/2$，$E[L]=10$。随机时刻落在长度为 $\ell$ 的间隔内的概率按长度加权（长度偏倚）：$P(L_{\text{观测}}=\ell)=\frac{\ell P(L=\ell)}{E[L]}$。
+\item 对 $\ell=5$：概率 $\frac{5\cdot(1/2)}{10}=1/4$；对 $\ell=15$：概率 $\frac{15\cdot(1/2)}{10}=3/4$。所以到站落入长间隔的概率是 $3/4$，不是 $1/2$；落入短间隔只有 $1/4$。
+\item 条件于落入长度 $\ell$ 的间隔，到站时刻在该间隔内均匀分布，到下一班车的剩余等待期望为 $\ell/2$。故总平均等待 $E[W]=\frac14\cdot\frac52+\frac34\cdot\frac{15}{2}=\frac{5}{8}+\frac{45}{8}=\frac{50}{8}=6.25$ 分钟。若直接用 $E[L]/2=5$ 分钟就错了。
+\item 确定性每 10 分钟：随机到站落在长度 10 的间隔内均匀，$W\sim U(0,10)$，$E[W]=5$ 分钟（等于 $E[L]/2$）。
+\item 指数间隔 $L\sim\mathrm{Exp}(\lambda)$，$E[L]=1/\lambda=10$：由指数分布无记忆性，任意时刻到下一班车的剩余等待仍服从参数 $\lambda$ 的指数分布，$E[W]=1/\lambda=10$ 分钟（不是 5）。用长度偏倚公式验证：$E[W]=\frac{E[L^2]}{2E[L]}=\frac{2/\lambda^2}{2/\lambda}=1/\lambda$。它比确定性情形长，因为有时会落在很长间隔内，且指数无记忆性使剩余期望不随已等时间缩短。
+\item 检验悖论：随机抽查一个“间隔”时看到的平均间隔长度 $E[L^2]/E[L]\ge E[L]$，大于时间平均的间隔 $E[L]$；随机时刻更常撞上长间隔。乘客在随机时刻感受到的“当前间隔”被长度偏倚放大，所以平均等待 $E[W]=E[L^2]/(2E[L])$，并非 $E[L]/2$（除非间隔确定性，或像指数分布那样使 $E[L^2]/(2E[L])=E[L]$ 的特殊情形）。 \textbf{答案：(1) 落在 15 分钟间隔的概率为 $3/4$； (2) 平均等待 $6.25$ 分钟； (3) 每 10 分钟一班时 $5$ 分钟，指数间隔（均值 10 分钟）时 $10$ 分钟； (4) 随机时刻按间隔长度加权，$E[W]=E[L^2]/(2E[L])\ge E[L]/2$，所以平均等待不是简单的一半平均间隔。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}检验悖论：随机时刻落入某间隔的概率正比于间隔长度，$E[W]=\frac{E[L^2]}{2E[L]}$；确定性间隔时 $E[W]=E[L]/2$，指数间隔因无记忆性 $E[W]=E[L]$，一般非指数间隔平均等待大于 $E[L]/2$。
+\FloatBarrier
+\topichead{P15\quad 秘书问题：37\% 法则与最优停时阈值}{P15\quad 秘书问题:37\% 法则与最优停时阈值}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}有 $N$ 位求职者按随机顺序逐个单独面试，面试后你能确定其相对排名（与前人相比是否最好），但不知道未来候选人质量，且一旦拒绝不能返回录用。目标是选中所有 $N$ 人中的绝对最优者。策略规定：先面试并拒绝前 $r$ 人（只观察不录用），从第 $r+1$ 人起，录用第一位比前面所有人都优秀的人；若一直没遇到则被迫选最后一人或失败（这里算未选中最优）。用 $s=r+1$ 表示开始录用的位置。 (1) 给定 $s$，求选中绝对最优者的概率 $P_N(s)$；(2) 对 $N=100$ 求最优 $s$ 与成功概率；(3) 当 $N\to\infty$，求最优比例 $r/N$ 与极限成功概率，并解释 37\% 法则。 (4) 说明这个策略为何合理（不要用“遇到第一个就走”这类直觉），以及模型的关键局限。
+\begin{trapbox}\textbf{直觉陷阱：}常见直觉是“第一个遇到好的就停”或“设定绝对分数线”，但前者会在看到第一个（可能只是中上）时就停，后者需要事先知道全局分布；在只看相对排名的序贯决策中，最优策略必须放弃前一段“学习期”以建立基准，牺牲少量概率换取对全局最优的识别。另一个常见错误是把成功概率写成 $s/N$ 而不是对最优者位置求和。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}设绝对最优者在第 $k$ 位（$k$ 等可能为 $1,\dots,N$）。若 $k<s$ 必然错过；若 $k\ge s$，成功当且仅当前 $k-1$ 人中的最优者出现在前 $s-1$ 位（被跳过），其概率为 $(s-1)/(k-1)$。对 $k$ 求和。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 先拒绝前 $r$ 人，从第 $s=r+1$ 人开始录用第一个“超越此前所有人”的人。绝对最优者在第 $k$ 位的概率为 $1/N$。
+\item 若 $k<s$（即 $k\le r$），最优者已被跳过，失败。若 $k\ge s$，面试到第 $k$ 人时他必然比前面所有人都好（全局最优），因此会被录用当且仅当此前没有出现一个“刷新纪录者”导致提前录用。提前录用的充要条件是前 $k-1$ 人中的最好者位于第 $s,\dots,k-1$ 位；反之，若前 $k-1$ 人中的最好者位于被跳过的前 $s-1$ 位（$s-1=k-1$ 时也涵盖），则第 $s$ 到第 $k-1$ 无人能超越这个基准，直到第 $k$ 位全局最优才被录用。由对称性，前 $k-1$ 人中最好者的位置在 $1,\dots,k-1$ 等可能，落在前 $s-1$ 位的概率为 $(s-1)/(k-1)$。因此对 $s\ge2$，$P_N(s)=\sum_{k=s}^{N}\frac1N\cdot\frac{s-1}{k-1}=\frac{s-1}{N}\sum_{j=s-1}^{N-1}\frac1j$。$s=1$ 时必选第一人，成功概率 $1/N$。
+\item $N=100$：计算 $P_{100}(s)=\frac{s-1}{100}\sum_{j=s-1}^{99}\frac1j$。精确比较相邻 $s$ 可得最优从第 $s=38$ 位开始（先拒绝前 37 人），成功概率 $P_{100}(38)\approx0.3710$（略高于 $1/e$ 的有限 $N$ 修正）。若从第 37 位开始，概率约 $0.3710$ 非常接近但略小；用公式或差分 $\sum$ 可验证 $s=38$ 最优。
+\item 当 $N\to\infty$：令 $x=(s-1)/N$，则 $P_N(s)\approx\frac{s-1}{N}\int_{(s-1)/N}^{1}\frac{dt}{t}\to -x\ln x$。求导 $-( \ln x+1)=0\Rightarrow x=e^{-1}$，且二阶导 $-1/x<0$，故为最大值；最大值 $-e^{-1}\ln(e^{-1})=1/e\approx0.367879$。因此最优先拒绝约 $N/e\approx36.79\%$ 的人（37\% 法则），再从第一个刷新纪录者起录用，极限成功概率 $1/e\approx36.79\%$。
+\item 策略为何合理：若太早停止，遇到的第一个“很好”只是局部最优、并非全局最优的概率很大；若太晚停止，可能已经跳过真正最优者或只剩很差的人。初始样本期建立了用相对排名可比较的高基准，使后续一旦有人超过基准就极可能是全局最优，从而在两个失败模式间取得最优平衡。
+\item 模型局限：假设候选人随机顺序、只看相对排名、不可返回、无面试/时间成本、严格唯一最优且只关心是否选中全局最优（不关心期望质量），并且 $N$ 已知；现实中若候选人质量相关、有召回、有成本或目标为期望效用，策略会改变。 \textbf{答案：(1) 对 $s\ge2$，$P_N(s)=\frac{s-1}{N}\sum_{j=s-1}^{N-1}\frac1j$（$s=1$ 时为 $1/N$）； (2) $N=100$ 时最优从第 $s=38$ 位开始（先放弃前 37 人），成功概率 $\approx0.3710$； (3) 极限最优放弃比例 $r/N\to1/e\approx36.79\%$，极限成功概率 $1/e\approx0.3679$； (4) 策略用样本期建立基准，平衡“停得太早”与“停得太晚”，局限为无召回、仅相对排名、只关心选中最优者且 $N$ 已知。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}秘书问题的最优阈值满足 $x=1/e$：先放弃前约 $N/e$ 人，再从第一个刷新纪录者起录用，极限成功概率 $1/e$；最优价值来自“样本期建立基准”与“拒绝最优风险”的权衡。
+\FloatBarrier
+\topichead{P16\quad n 个均匀随机变量的最大值期望}{P16\quad n 个均匀随机变量的最大值期望}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}设 $X_1,\dots,X_n$ 独立同分布于 $U(0,1)$，记 $M_n=\max_i X_i$，$m_n=\min_i X_i$。 (1) 求 $E[M_n]$、$E[m_n]$ 与极差 $E[M_n-m_n]$； (2) 求 $E[M_n^2]$ 与 $\mathrm{Var}(M_n)$； (3) 检验 $E[M_n]$ 随 $n$ 增大是否“快”趋于 1，并求 $n=10$ 时的 $E[M_{10}]$ 与标准差； (4) 若你向 $n$ 家独立供应商询价，各自报价 $U(0,1)$ 且越低越好，只取最低价时期望最低价是多少？说明与最大值的对称性关系。
+\begin{trapbox}\textbf{直觉陷阱：}常见错误是把“最大值”直接估成 1 或 1/2，或凭样本均值直觉认为 $E[M_n]$ 接近 1 的速度是指数级；实际上 $1-M_n$ 与 $n$ 个 $U(0,1)$ 的最小值同分布，期望为 $1/(n+1)$，收敛到 1 很慢（$n=10$ 仅 $10/11\approx0.909$）。另一个陷阱是把最大值与最小值期望混淆（min 期望是 $1/(n+1)$ 而非 $n/(n+1)$）。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}用分布函数求极值分布：$P(M_n\le x)=x^n$（$0\le x\le1$），然后对非负/有界随机变量用尾和公式 $E[M_n]=\int_0^1 P(M_n>x)\,dx=\int_0^1(1-x^n)\,dx$；最小值类似 $P(m_n>x)=(1-x)^n$，或利用 $1-X_i\sim U(0,1)$ 的对称性。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 对 $0\le x\le1$，$P(M_n\le x)=\prod_{i=1}^n P(X_i\le x)=x^n$。因此 $E[M_n]=\int_0^1 P(M_n>x)\,dx=\int_0^1(1-x^n)\,dx=1-\frac1{n+1}=\frac{n}{n+1}$。
+\item 对称性：每个 $1-X_i\sim U(0,1)$ 且独立，故 $m_n=1-\max_i(1-X_i)$，从而 $E[m_n]=E[1-M_n]=1-\frac{n}{n+1}=\frac1{n+1}$；也可直接算 $P(m_n>x)=(1-x)^n$，积分得 $E[m_n]=\frac1{n+1}$。极差 $E[M_n-m_n]=\frac{n}{n+1}-\frac1{n+1}=\frac{n-1}{n+1}$。
+\item 二阶矩：对 $M_n$ 用尾和公式 $E[M_n^2]=\int_0^1 2x P(M_n>x)\,dx=\int_0^1 2x(1-x^n)\,dx=1-\frac{2}{n+2}=\frac{n}{n+2}$。方差 $\mathrm{Var}(M_n)=\frac{n}{n+2}-\left(\frac{n}{n+1}\right)^2=\frac{n}{(n+1)^2(n+2)}$。
+\item 收敛：$E[M_n]=1-\frac1{n+1}$，与 1 的差距仅 $1/(n+1)$；标准差 $\sqrt{n/((n+1)^2(n+2))}\sim1/n$。$n=10$ 时 $E[M_{10}]=\frac{10}{11}\approx0.9091$，$\mathrm{Var}(M_{10})=\frac{10}{121\cdot12}=\frac{10}{1452}\approx0.006887$，标准差 $\approx0.0830$。所以 $n=10$ 时最大值期望离 1 还差近 $0.091$，但波动已较小；收敛速度是 $1/n$ 级别而非指数级。
+\item 询价：最低报价为 $m_n$，其期望 $E[m_n]=1/(n+1)$（越低越好），与最高报价 $E[M_n]=n/(n+1)$ 关于 $1/2$ 对称，二者期望之和为 1（因为变换 $x\mapsto1-x$ 把最大值与最小值的分布互换）。例如 $n=10$ 家供应商的期望最低报价为 $\frac1{11}\approx0.0909$。 \textbf{答案：$E[M_n]=\frac{n}{n+1}$，$E[m_n]=\frac1{n+1}$，$E[M_n-m_n]=\frac{n-1}{n+1}$；$E[M_n^2]=\frac{n}{n+2}$，$\mathrm{Var}(M_n)=\frac{n}{(n+1)^2(n+2)}$；$n=10$ 时 $E[M_{10}]=\frac{10}{11}\approx0.9091$、标准差 $\approx0.0830$；只取最低报价时期望为 $\frac1{n+1}$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}$U(0,1)$ 极值分布：$P(M_n\le x)=x^n$，$E[M_n]=\int_0^1(1-x^n)\,dx=\frac{n}{n+1}$，$E[m_n]=\frac1{n+1}$；极值期望与 1 的差距为 $O(1/n)$，且 max 与 min 通过 $x\mapsto1-x$ 对称、期望之和为 1。
+\FloatBarrier
+\topichead{P17\quad 连续抛出 k 个正面：期望次数为何是 $2^{k+1}$-2}{P17\quad 连续抛出 k 个正面:期望次数为何是 2k+1-2}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：随机过程、马尔可夫链与停时}\par
+\textbf{题目：}独立重复抛掷一枚公平硬币。求首次出现连续 $k$ 个正面所需抛掷次数 $\tau_k$ 的期望 $E[\tau_k]$（$k\ge1$）。要求用“当前连续正面个数”为状态的马尔可夫链/期望方程严格推导，并计算 $k=1,2,3,4$ 的值；再解释为什么结果比“每 $k$ 次成功概率 $2^{-k}$ 的几何分布期望 $2^k$”大很多。
+\begin{trapbox}\textbf{直觉陷阱：}容易把“出现连续 $k$ 个正面”近似成每 $k$ 次一组独立试验，成功概率 $2^{-k}$，从而得到期望 $2^k$；但连续正面的尝试高度重叠，失败时当前积累的连续正面清零，越接近成功时失败损失的进度越多，正确期望是 $2^{k+1}-2$，约为 $2\cdot2^k$。另一个错误是忽略记录连续正面状态，直接套几何分布。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}令 $E_i$ 为当前已连续出现 $i$ 个正面（$0\le i\le k$）时，到首次出现 $k$ 连正还需的期望抛掷次数，$E_k=0$。对 $0\le i<k$ 写 $E_i=1+\frac12E_{i+1}+\frac12E_0$，结合 $E_k=0$ 解递推或验证猜测 $E_i=E_0-2^{i+1}+2$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 定义状态 $i=0,1,\dots,k$：当前序列末尾恰有 $i$ 个连续正面（$i=0$ 表示末尾为反面或尚未开始）。停止态 $E_k=0$。
+\item 对 $0\le i<k$，下一次抛掷：以概率 $1/2$ 为正面进入状态 $i+1$；以概率 $1/2$ 为反面回到状态 0。因此 $E_i=1+\frac12E_{i+1}+\frac12E_0$；特别地 $i=0$ 时化为 $E_0=1+\frac12E_1+\frac12E_0$，即 $E_0=2+E_1$。
+\item 对 $i\ge0$ 验证 $E_i=E_0-2^{i+1}+2$ 满足递推：右边 $=1+\frac12(E_0-2^{i+2}+2)+\frac12E_0=1+E_0-2^{i+1}+1=E_0-2^{i+1}+2=E_i$（$i=0$ 时直接检验也成立）。
+\item 利用 $E_k=0$：$0=E_0-2^{k+1}+2\Rightarrow E_0=2^{k+1}-2$。具体地，$k=1,2,3,4$ 分别得 $E[\tau_k]=2,6,14,30$。（$k=1$ 与几何期望 2 一致；$k=2$ 与 P01 中 HH 的期望 6 一致。）
+\item 与 $2^k$ 直觉比较：把序列切成互不重叠的 k 次块时，每块恰好全为正面概率 $2^{-k}$，块独立，几何期望 $2^k$；但真实过程允许从任意位置开始匹配，块边界是人为的，且连续正面的出现具有重叠/聚集结构。从边界公式看，模式 $H^k$ 的 border 长度是 $1,\dots,k$，故 $E[\tau_k]=\sum_{j=1}^k2^j=2^{k+1}-2$。当你在接近成功时（如已有 $k-1$ 个 H）一旦出现 T，此前积累的进度全部清零，因此等待时间约为 $2\cdot2^k$，而不是 $2^k$。 \textbf{答案：$E[\tau_k]=2^{k+1}-2$；$k=1,2,3,4$ 分别为 $2,6,14,30$ 次。它比“每 $k$ 次一组、成功概率 $2^{-k}$”的几何近似 $2^k$ 大约多一倍，因为连续正面的尝试高度重叠且失败会丢失已积累的连续正面进度。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}用“当前连续正面数”作状态：$E_i=1+\frac12E_{i+1}+\frac12E_0$，结合 $E_k=0$ 得 $E_0=2^{k+1}-2$；这也与模式 $H^k$ 的 border 和 $\sum_{j=1}^k2^j$ 一致。
+\figph{\begin{tikzpicture}[>=Stealth, node distance=2.6cm,
+  st/.style={circle, draw, thick, minimum size=0.88cm, font=\small},
+  abs/.style={st, double, double distance=1.8pt}]
+  \node[font=\small\bfseries, blue] at (-1.7, 0) {HT 链 ($E=4$)};
+  \node[st] (s0) at (0,0) {$\varnothing$};
+  \node[st, right of=s0] (s1) {H};
+  \node[abs, teal, right of=s1] (s2) {HT};
+  \draw[->] (s0) edge[loop above] node{\small T, $1/2$} (s0);
+  \draw[->, blue] (s0) -- node[above]{\small H, $1/2$} (s1);
+  \draw[->, teal, thick] (s1) edge[loop above] node{\small H, $1/2$（保留）} (s1);
+  \draw[->, teal] (s1) -- node[above]{\small T, $1/2$} (s2);
+  \node[font=\small\bfseries, red] at (-1.7, -2.2) {HH 链 ($E=6$)};
+  \node[st] (t0) at (0,-2.2) {$\varnothing$};
+  \node[st, right of=t0] (t1) {H};
+  \node[abs, violet, right of=t1] (t2) {HH};
+  \draw[->] (t0) edge[loop above] node{\small T, $1/2$} (t0);
+  \draw[->, blue] (t0) edge[bend left=18] node[above]{\small H, $1/2$} (t1);
+  \draw[->, red, thick] (t1) edge[bend left=24] node[below]{\small T, $1/2$（清零重来）} (t0);
+  \draw[->, violet] (t1) -- node[above]{\small H, $1/2$} (t2);
+\end{tikzpicture}}{吸收马尔可夫链：等待 HT（E=4）与 HH（E=6）的状态转移}{fig:p17}
+\FloatBarrier
+\topichead{P18\quad 优惠券收集：期望时间与 n ln n 的由来}{P18\quad 优惠券收集:期望时间与 n ln n 的由来}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}某品牌有 $n$ 种等概率出现的优惠券，每次购买独立获得一种（可重复）。收集齐全部 $n$ 种所需购买次数的期望是多少？ (1) 用“已收集到 $k$ 种”的阶段分解推导精确公式； (2) 计算 $n=10$ 时的期望； (3) 给出 $n$ 较大时的渐近估计 $n\ln n+\gamma n$，并解释为什么比直觉的“平均每种买一次”大很多； (4) 求收集齐全部优惠券时，因重复而浪费的优惠券期望张数。
+\begin{trapbox}\textbf{直觉陷阱：}直觉上“每种券概率 $1/n$，平均每个买 $n$ 次就齐了”完全忽略重复；等到最后几种时，抽中新券的概率只有 $(n-k)/n$，期望等待 $n/(n-k)$ 爆炸增长，尾部的 $n\ln n$ 主导总量。另一个常见错误是把阶段时间当成独立同分布或忘记用几何分布期望。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}已有 $k$ 种时，抽到新券的概率是 $(n-k)/n$，等待时间服从成功概率 $(n-k)/n$ 的几何分布，期望 $n/(n-k)$；对 $k=0,\dots,n-1$ 求和（令 $j=n-k$ 写成 $n\sum_{j=1}^n1/j$）。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 当已收集到 $k$ 种（$0\le k\le n-1$），下一次抽到新种类的概率为 $p_k=(n-k)/n$，从 $k$ 种增加到 $k+1$ 种所需购买次数 $T_k$ 服从成功概率 $p_k$ 的几何分布，期望 $E[T_k]=1/p_k=n/(n-k)$。
+\item 由期望线性性（不需要各阶段独立），总购买次数 $T=\sum_{k=0}^{n-1}T_k$（每次从 $k$ 到 $k+1$ 的阶段恰发生一次），故 $E[T]=\sum_{k=0}^{n-1}\frac{n}{n-k}=n\sum_{j=1}^{n}\frac1j=nH_n$，其中 $H_n=\sum_{j=1}^n1/j$ 为第 $n$ 个调和数。
+\item $n=10$：$H_{10}=1+\frac12+\cdots+\frac1{10}=\frac{7381}{2520}\approx2.928968$，故 $E[T]=10H_{10}=\frac{7381}{252}\approx29.2897$ 次，远大于 10 次。
+\item 渐近：$H_n=\ln n+\gamma+O(1/n)$，其中 $\gamma\approx0.577216$ 为欧拉—马歇罗尼常数，所以 $E[T]=n\ln n+\gamma n+O(1)$。例如 $n=100$ 时约为 $100\ln100+\gamma\cdot100+O(1)\approx518.74$ 次；当 $n$ 很大时，最后阶段（$k=n-1$）单项期望就达 $n$ 次，尾部贡献主导总量。
+\item 重复浪费张数：收集齐时总张数 $T$，其中 $n$ 张是各不同种类的首次出现，故重复张数为 $T-n$，期望 $E[T-n]=nH_n-n=n(H_n-1)$。$n=10$ 时约 $19.2897$ 张重复。 \textbf{答案：$E[T]=nH_n=n\sum_{j=1}^n\frac1j$；$n=10$ 时 $E[T]=10H_{10}=\frac{7381}{252}\approx29.2897$ 次；大 $n$ 时 $E[T]=n\ln n+\gamma n+O(1)$，重复浪费期望 $n(H_n-1)$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}优惠券收集用阶段分解：已得 $k$ 种时等新种需均值 $\frac{n}{n-k}$，故 $E[T]=nH_n\sim n\ln n+\gamma n$；最后几个种类贡献巨大的尾部等待，不能按“每种买一次”估计。
+\FloatBarrier
+\topichead{P19\quad 生日问题：23 人为何就有超过 50\% 同生日概率}{P19\quad 生日问题:23 人为何就有超过 50\% 同生日概率}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：随机变量、期望与极限}\par
+\textbf{题目：}假设一年 365 天，每个人生日独立且每天等可能（忽略闰年）。 (1) 求 $n$ 个人中至少两人生日相同的概率 $P_n$ 的精确表达式； (2) 证明或估算使 $P_n\ge1/2$ 的最小 $n$，并给出 $n=23$ 的数值； (3) 求 $n=50$ 时的概率； (4) 解释为什么 23 这个数字远小于 365/2，并用“生日对数”与近似公式说明直觉错在哪里。
+\begin{trapbox}\textbf{直觉陷阱：}直觉常把问题误当成“有多少人与某指定的人同生日”（概率约 $n/365$），或者认为要 183 人才能过半；但“至少一对相同”考察的是 $\binom n2$ 对组合，配对数量按平方增长，$n=23$ 已有 253 对，碰撞概率迅速接近 1。另一个误区是忽略无放回抽样导致的分母变化而把各对独立化处理。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}先求补事件“所有人生日互不相同”：第 1 人任意，第 2 人不与第 1 人相同概率 $364/365$，第 3 人不与前两人相同概率 $363/365$，依此类推，乘到第 $n$ 人；碰撞概率是 1 减它。用 $\ln(1-x)\approx -x$ 近似乘积可得 $P_n\approx1-e^{-n(n-1)/(2\cdot365)}$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 补事件 $A$=“所有人生日互不相同”。按顺序安排 $n$ 人：第 1 人任意；第 $k$ 人（$2\le k\le n$）需避开前 $k-1$ 个生日，若 $k-1\le365$，概率为 $(365-(k-1))/365=(366-k)/365$。故 $P(\text{无重复})=\prod_{k=1}^{n}\frac{365-(k-1)}{365}=\prod_{j=0}^{n-1}\left(1-\frac{j}{365}\right)$（$n\le365$；$n\ge366$ 时必重复，$P_n=1$）。因此 $P_n=1-\prod_{j=0}^{n-1}\left(1-\frac{j}{365}\right)$。
+\item 对数近似：$\ln P(\text{无重复})=\sum_{j=0}^{n-1}\ln(1-\frac j{365})\approx-\sum_{j=0}^{n-1}\frac j{365}=-\frac{n(n-1)}{2\cdot365}$，故 $P_n\approx1-e^{-n(n-1)/730}$。令 $P_n=1/2$：$e^{-n(n-1)/730}\approx1/2\Rightarrow n(n-1)\approx730\ln2\approx505.997$，解得 $n\approx\frac{1+\sqrt{1+4\cdot505.997}}2\approx23.0$。所以约 23 人即可过半。
+\item 精确计算：$n=22$ 时无重复概率 $\prod_{j=0}^{21}(1-\frac j{365})\approx0.524305$，故 $P_{22}\approx0.475695<50\%$；$n=23$ 时无重复概率 $\prod_{j=0}^{22}(1-\frac j{365})\approx0.4927027657$，故 $P_{23}\approx0.5072972343=50.73\%>50\%$。故最小 $n=23$。
+\item $n=50$ 时无重复概率 $\prod_{j=0}^{49}(1-\frac j{365})\approx0.0296264$，故 $P_{50}\approx0.9703736\approx97.04\%$。
+\item 直觉误区：不是“某人和别人同生日”，而是 $\binom n2=\frac{n(n-1)}2$ 对都可能在碰撞。$n=23$ 时有 253 对（而一年 365 天），即使把每对碰撞概率近似为 $1/365$ 且独立，$1-(1-1/365)^{253}\approx50\%$；实际各对不独立但数量足够。另一个混淆是 $365/2$ 把“覆盖半数日期”当成“发生任意碰撞”：不需要一半日期都被占，只要任意两人生日相同就算成功，所需人数由 $\sqrt{365}$ 量级决定。 \textbf{答案：(1) $P_n=1-\prod_{j=0}^{n-1}\left(1-\frac{j}{365}\right)$（$n\le365$；$n\ge366$ 时为 1）； (2) 最小 $n=23$，$P_{23}\approx0.5073$； (3) $P_{50}\approx0.9704$； (4) 因为有 $\binom n2\approx n^2/2$ 对组合，碰撞阈值 $n\sim\sqrt{2\cdot365\ln2}\approx23$，不是 $365/2$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}生日问题考察所有 $\binom n2$ 对而非与某个指定人比较，$P_n\approx1-\exp(-n(n-1)/(2\cdot365))$；半数碰撞阈值约 $\sqrt{2\cdot365\ln2}\approx23$，碰撞概率随 $n^2$ 增长。
+\FloatBarrier
+\topichead{P20\quad 断棍成三角形：1/4 的几何概型}{P20\quad 断棍成三角形:1/4 的几何概型}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：条件概率、贝叶斯与几何概型}\par
+\textbf{题目：}将一根长度为 1 的细棍在 $[0,1]$ 上独立均匀地选取两个切点 $X,Y$，沿这两点折断得到三段。 (1) 求这三段能构成一个三角形的概率； (2) 用“最长的一段小于 $1/2$”的等价条件，在单位正方形中描述有利区域并计算其面积； (3) 说明边界情形（某段恰等于 $1/2$）以及“两个切点独立均匀”这一模型假设为何重要：若切点分布不是独立均匀的，答案是否仍能直接写成 $1/4$？
+\begin{trapbox}\textbf{直觉陷阱：}常有人把三段里每段小于 $1/2$ 的条件当成“只要两段小段之和大于第三段”并凭直觉给 $1/2$，或误以为条件只涉及一个切点；实际上三角形条件等价于最长段 $<1/2$，即三个线性不等式同时成立，在单位正方形中只占一小块对称三角形区域。另一个常见错误是忽略“长度恰好等于 $1/2$”的退化情形（概率为 0，不影响结果）。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}先假设 $0<X<Y<1$，三段为 $X$、$Y-X$、$1-Y$。三角形充要条件是每段 $<1/2$；在 $0<X<Y<1$ 的半个正方形中写出三个不等式，求面积后乘 2（或除以总概率面积 $1/2$）。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设两个切点为 $0<X<Y<1$（先考虑 $X<Y$ 区域，之后处理对称的一半）。三段长度为 $X$、$Y-X$、$1-Y$，它们和 1 且均为正。对三个正数 $a,b,c$ 满足 $a+b+c=1$，构成三角形的充要条件是最大者小于 $1/2$：因为 $a<b+c\iff a<1-a\iff a<1/2$，另外两边同理。因此条件为 $X<1/2$、$Y-X<1/2$、$1-Y<1/2$。
+\item 在 $0<X<Y<1$ 的区域（面积 $1/2$）中，这三个不等式化为 $X<1/2$、$Y<X+1/2$、$Y>1/2$。对 $0<X<1/2$，$Y$ 的范围是 $1/2<Y<X+1/2$（且 $X+1/2\le1$ 自动落在正方形内），区间长度为 $(X+1/2)-1/2=X$。故有利区域面积 $\int_0^{1/2}X\,dX=\frac12\cdot(\frac12)^2=\frac18$。
+\item 由对称性，$X>Y$ 的另一半同样贡献面积 $1/8$，总有利面积 $1/4$。单位正方形总面积为 1，故概率 $=1/4$。也可按顺序统计量 $(U,V)=(\min(X,Y),\max(X,Y))$ 验证：联合密度在 $0<u<v<1$ 上为 2，有利条件为 $u<1/2$、$v>1/2$、$v-u<1/2$，积分 $\int_0^{1/2}\int_{1/2}^{u+1/2}2\,dv\,du=2\int_0^{1/2}u\,du=1/4$。
+\item 边界：三段中某段恰等于 $1/2$ 时只能构成退化三角形（另外两段之和等于它），但该集合为直线段，面积为 0，对概率无影响。
+\item 模型假设：题目明确“两个切点独立均匀”决定了联合密度在单位正方形上为常数 1，从而“概率 = 有利区域面积”；若切点分布不是独立均匀（例如按某种规则固定在端点附近或先选一段再切），联合密度改变，有利区域的概率必须按新密度重新积分，不能直接套 $1/4$。 \textbf{答案：三段能构成三角形的概率为 $\frac14$。等价条件是三段长度都小于 $\frac12$（最长段 $<1/2$）；在单位正方形中有利区域为两个对称三角形，总面积为 $1/4$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}用“最长段 $<1/2$”把三角形条件化为线性不等式；独立均匀切点下单位正方形内有利面积为 $1/4$，这是几何概型中“模型/测度决定答案”的典型问题。
+\FloatBarrier
+\topichead{P21\quad 100 囚徒与循环置换：从 $10^{-30}$ 到 31\% 的策略}{P21\quad 100 囚徒与循环置换:从 10-30 到 31\% 的策略}
+{\small\color{gray}标签：Quant-Prob\quad 难度：$\bigstar\bigstar\bigstar\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}100 名囚犯编号 1 到 100；房间里有 100 个盒子，编号 1 到 100，每个盒子里随机放着一个囚犯号码，形成一个均匀随机排列（所有 $100!$ 种排列等可能）。每名囚犯单独进入房间，最多可打开 50 个盒子，看完后必须把盒子复原；若找到自己的号码则个人成功，否则失败。只有当 100 人全部成功时所有人才能获释；他们可以事先商量策略，进入后不能交流。 (1) 随机乱开策略的全部成功概率是多少？ (2) 给出“沿循环走”策略：囚犯 $i$ 先打开 $i$ 号盒，看到号码 $j$ 后再打开 $j$ 号盒，依此类推。证明该囚犯能在 50 步内找到自己的号码当且仅当 $i$ 所在的置换循环长度不超过 50； (3) 求全部 100 人用此策略成功的概率，给出精确求和式并计算近似值； (4) 与随机策略对比并解释循环长度分布的关键直觉。
+\begin{trapbox}\textbf{直觉陷阱：}直觉上每人从 100 个盒子中找自己的号码，最多开 50 个，单次成功率 $1/2$，于是以为全体成功率是 $(1/2)^{100}\approx7.9\times10^{-31}$；或者误以为“所有人成功”近似独立。沿循环走的策略把所有人的命运绑定到同一个随机置换的循环结构上：他们要么一起失败（存在长于 50 的循环），要么一起成功，风险高度相关，反而把成功概率提高到约 31\%。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}把盒子映射看成一个置换 $\pi$：盒子 $i$ 中的号码是 $\pi(i)$；打开盒子 $i$ 看到 $\pi(i)$，再打开盒子 $\pi(i)$，正是在沿置换的循环前进。囚犯 $i$ 在至多 50 步内找到 $i$ 当且仅当其循环长度 $\le50$。全体成功当且仅当置换没有长度 $>50$ 的循环；两个长度 $>50$ 的循环不可能同时存在，故可用“长循环长度 $k$ 的概率/期望个数为 $1/k$”求和。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 随机乱开：每人从 100 个盒子中随机选 50 个打开，个人找到自己号码的概率 $50/100=1/2$；若各人独立随机，全部成功概率 $(1/2)^{100}=2^{-100}\approx7.89\times10^{-31}$。
+\item 循环策略：把排列写成置换 $\pi$，其中盒子编号 $i$ 指向盒内号码 $\pi(i)$。囚犯 $i$ 第一步打开盒子 $i$ 得到 $\pi(i)$；若 $\pi(i)=i$ 则立即找到自己的号码（1 步）；否则第二步打开盒子 $\pi(i)$，得到 $\pi^2(i)$，依此类推。他打开的盒子依次对应循环 $i\to\pi(i)\to\pi^2(i)\to\cdots$。第一次在盒中看到 $i$ 发生在恰好走过整个循环长度 $l$ 步之后，其中 $l$ 是包含 $i$ 的循环长度：若 $l\le50$，他能在第 $l$ 步（$\le50$）找到自己的号码；若 $l>50$，在 50 步内不会看到 $i$，失败。
+\item 全体成功 $\Leftrightarrow$ 置换 $\pi$ 的所有循环长度都 $\le50$ $\Leftrightarrow$ 最长循环长度 $\le50$。考虑长度 $k>50$ 的循环：指定 $k$ 个元素构成一个 $k$-循环的方式有 $(k-1)!$ 种，包含该循环的排列数为 $\binom{100}{k}(k-1)!(100-k)!$，除以 $100!$ 得一个特定 $k$-循环出现的概率为 $\frac{\binom{100}{k}(k-1)!(100-k)!}{100!}=\frac1k$。更一般地，随机排列中 $k$-循环个数的期望为 $1/k$；当 $k>50$ 时不可能有两个这样的循环（两个长度之和会超过 100），所以“存在一个长度为 $k$ 的循环”的概率就等于其期望个数 $1/k$，且不同 $k>50$ 的事件互斥。
+\item 因此失败概率 $P_{\text{fail}}=\sum_{k=51}^{100}\frac1k=H_{100}-H_{50}$。成功概率 $P_{\text{succ}}=1-\sum_{k=51}^{100}\frac1k=1-(H_{100}-H_{50})$。数值：$H_{100}\approx5.1873775$，$H_{50}\approx4.4992053$，差约 $0.6881722$，故 $P_{\text{succ}}\approx0.3118278\approx31.18\%$。
+\item 对比随机策略 $2^{-100}\approx7.89\times10^{-31}$（约 $10^{-30}$ 量级），循环策略提升约 29 个数量级。直觉：单个囚犯的边际成功概率仍然只有 $1/2$（其循环长度在 $1,\dots,100$ 等可能，长度 $>50$ 的概率 $50/100=1/2$），但所有人的成功事件高度正相关：一旦最长循环 $\le50$，100 人全部成功；否则长循环中的人失败，其他人可能成功。全局成功只取决于最长循环是否超过 50，而单个长循环出现的总概率约 $\sum_{k=51}^{100}1/k\approx\ln2$。 \textbf{答案：(1) 随机独立开盒全部成功概率 $2^{-100}\approx7.89\times10^{-31}$； (2) 囚犯 $i$ 成功当且仅当其循环长度 $\le50$； (3) 循环策略全部成功概率 $P_{\text{succ}}=1-\sum_{k=51}^{100}\frac1k=1-(H_{100}-H_{50})\approx0.311828$（约 $31.18\%$）； (4) 关键是所有人的成功与否高度相关，只取决于最长循环是否超过 50，而存在长于 50 的循环的概率按 $\sum_{k=51}^{100}1/k\approx0.6882$ 计算。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}把盒子映射视为随机置换，沿循环走使个人成功等价于所在循环长度 $\le50$；全体成功概率为 $1-\sum_{k>n/2}^{n}1/k\approx1-\ln2$（$n=100$ 约 $0.3118$）。高相关性可使集体成功概率远大于独立乘积，因为单个长循环出现的总概率只有约 $\ln2$。
+\FloatBarrier
+\topichead{P22\quad 海盗分金：逆向归纳与买票成本}{P22\quad 海盗分金:逆向归纳与买票成本}
+{\small\color{gray}标签：Brainteaser-NonProb\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}5 名海盗按资历从高到低排为 A、B、C、D、E，分 100 枚不可分割的金币。由当前最资深的海盗提出分配方案，所有幸存海盗（包括提案人）投票；若赞成票严格超过幸存人数的一半，方案通过；否则提案人被扔下海，由下一位最资深者继续提案。海盗偏好严格按以下优先级： (1) 生存优先； (2) 在生存前提下金币越多越好； (3) 若生存与金币都相同，则投反对票（乐于看到提案人被杀）。假设所有海盗都理性且知道彼此理性。用逆向归纳求均衡分配方案。
+\begin{trapbox}\textbf{直觉陷阱：}常见错误是只看当前人数“我占多数/买一个人就行”而忽略下一位海盗上台后的分配会改变每个人“否决我的收益”；或者没有明确“平票是否通过”和“无差异时投什么票”的规则，导致 2 人局与后续票数算错（例如误以为 2 人时提案人总能拿走 100）。逆向归纳必须从只剩 1 人的子博弈开始逐层算“否决后的保留收益”。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}从只剩 E 一人开始，依次算 2 人、3 人、4 人、5 人局；在 $m$ 人局中，提案人需要严格过半即 $\lfloor m/2\rfloor+1$ 张赞成票，除自己外还需 $\lfloor m/2\rfloor$ 张其他票。给出比否决后收益多 1 枚金币的成本，买最便宜的那些票。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 1 人局（仅 E）：E 自己一票即严格过半（$1>0.5$），方案为 $(E:100)$。
+\item 2 人局（D,E）：需严格超过 1 票即 2 票全票通过。若 D 被否决，进入 1 人局 E 得 100。E 即使拿到 100 也与否决后所得相同，按偏好 (3) 投反对票；D 最多只能给 100，无法让 E 严格变好，故 D 必死，结果 D 被扔下海、E 得 100。记否决 D 后的结果（D,E）为 $(0,100)$（D 死亡记金币 0；在后续只需比较金币保留收益，而生存偏好会让濒死海盗愿意接受 1 枚活命）。
+\item 3 人局（C,D,E）：需严格超过 1.5 即 2 票（C 自己 + 1 人）。若 C 死，结果为 $(D:0,E:100)$；要让 D/E 投赞成，必须使其生存且金币严格好于否决后：D 只需 1 枚（从 0 到 1 且保命），E 需超过 100 枚不可能。故 C 提 $(C:99,D:1,E:0)$，C、D 赞成，方案通过。
+\item 4 人局（B,C,D,E）：需严格超过 2 即 3 票（B 自己 + 2 人）。若 B 死，进入 C 的方案 $(C:99,D:1,E:0)$。各人买票成本（比保留收益多 1）：C 需 100，D 需 2，E 需 1。买最便宜的 D（2）与 E（1），总成本 3，B 留 97。方案 $(B:97,C:0,D:2,E:1)$，赞成者 B、D、E 共 3 票，通过。
+\item 5 人局（A,B,C,D,E）：需严格超过 2.5 即 3 票（A 自己 + 2 人）。若 A 死，进入 B 的方案 $(B:97,C:0,D:2,E:1)$。买票成本：B 需 98，C 需 1，D 需 3，E 需 2。买最便宜的 C（1）与 E（2），总成本 3，A 留 97。方案 $(A:97,B:0,C:1,D:0,E:2)$，赞成者 A、C、E 共 3 票，通过。
+\item 验证：在各自子局中，被买票的海盗接受后生存且金币严格高于否决后的结果；提案人获得严格过半票数；未被买票者在后续子局中所得不会比当前更好。故逆向归纳均衡为 $(97,0,1,0,2)$。
+\item 规则敏感性：若把通过门槛改为“赞成票不少于一半”或改变无差异时的投票偏好，均衡分配会变（例如“不少于一半”规则下按同样逆向归纳可得 $(98,0,1,0,1)$），说明海盗题的核心不是背数字，而是明确规则后从最小子博弈向外推。 \textbf{答案：逆向归纳均衡方案为 $(A,B,C,D,E)=(97,0,1,0,2)$：A 自己保留 97 枚，给 C 1 枚、给 E 2 枚，B 与 D 得 0；赞成者为 A、C、E 共 3 票（严格过半），方案通过。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}逆向归纳从最小子博弈向外推：在 $m$ 人局中提案人需要 $\lfloor m/2\rfloor+1$ 张总赞成票（除自己外还需 $\lfloor m/2\rfloor$ 张），按“否决后的保留收益 $+1$”买最便宜者；规则细节（平票门槛、无差异投票偏好）会改变均衡。
+\figph{\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  \node (a) at (0,0) {5 人：$(97,0,1,0,2)$};
+  \node (b) at (0,-0.85) {4 人：$(97,0,2,1)$};
+  \node (c) at (0,-1.7) {3 人：$(99,1,0)$};
+  \node (d) at (0,-2.55) {2 人：$(0,100)$};
+  \node (e) at (0,-3.4) {1 人：$(100)$};
+  \foreach \na/\nb in {a/b,b/c,c/d,d/e} \draw[->, gray] (\na.west) to[bend left=18] (\nb.west);
+  \node[blue, anchor=west, align=left] at (2.4,-0.5) {m 人局需 $\lfloor m/2\rfloor+1$ 票\\按“否决后收益 $+1$”买票};
+  \node[teal, anchor=west, align=left] at (2.4,-2.7) {$m=2$：需 2 票而 $Z$ 拒绝\\$\Rightarrow$ 提案者被扔下海};
+\end{tikzpicture}}{海盗分金：逆向归纳均衡 (97,0,1,0,2)}{fig:p22}
+\FloatBarrier
+\topichead{P23\quad 100 盏灯与完全平方数：开关奇偶不变量}{P23\quad 100 盏灯与完全平方数:开关奇偶不变量}
+{\small\color{gray}标签：Brainteaser-NonProb\quad 难度：$\bigstar\bigstar$\quad 知识域：最优停止、博弈与综合思维}\par
+\textbf{题目：}走廊有 100 盏灯，编号 1 到 100，开始时全部熄灭。进行 100 轮操作：第 $k$ 轮（$k=1,2,\dots,100$）拨动所有编号为 $k$ 的倍数的灯的开关（即编号是 $k$ 的倍数的灯状态翻转一次：亮变灭、灭变亮）。100 轮结束后，有多少盏灯亮着？请给出一般规律并证明。
+\begin{trapbox}\textbf{直觉陷阱：}容易凭直觉猜“大约一半”或逐轮模拟；关键是每盏灯被翻转的次数等于它编号的正因子个数，而不是轮数。若误以为每个数都有偶数个因子，会得出全部熄灭；忽略了完全平方数有一个“平方根因子”落单。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}灯 $n$ 被拨动的次数恰好是 $n$ 的正因子个数（第 $k$ 轮拨动 $n$ 当且仅当 $k\mid n$）。考虑把因子按 $d$ 与 $n/d$ 配对；只有 $n$ 为完全平方数时，平方根 $d=\sqrt n$ 与自己配对，因子总数为奇数。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 对灯 $n$，第 $k$ 轮会被拨动当且仅当 $k$ 是 $n$ 的因数（$k\mid n$）。因此 100 轮后灯 $n$ 被翻转的总次数为 $\tau(n)=n$ 的正因数个数；只取决于其奇偶性：$\tau(n)$ 为奇数则亮，为偶数则灭。
+\item 因数配对：若 $d\mid n$ 且 $d\ne\sqrt n$，则 $n/d$ 是另一个不同因数；它们成对出现，对 $\tau(n)$ 贡献 2。只有当 $n=m^2$ 是完全平方数时，$d=m=\sqrt n$ 与自己配对，留下一个未成对的因数，故 $\tau(n)$ 为奇数；反之若 $\tau(n)$ 为奇数，配对后必有一个自配对因数 $d=n/d$，即 $n=d^2$，所以 $n$ 必为完全平方数。
+\item 因此在 1 到 100 中，亮着的灯恰好是编号为完全平方数的灯：$1,4,9,16,25,36,49,64,81,100$，共 $\lfloor\sqrt{100}\rfloor=10$ 盏。
+\item 一般 $n$ 盏灯同规则结束时亮 $\lfloor\sqrt n\rfloor$ 盏；证明只用“因子成对出现，唯完全平方数有一个平方根因子落单”这一奇偶不变量。 \textbf{答案：亮着的灯为 $1,4,9,16,25,36,49,64,81,100$，共 $\lfloor\sqrt{100}\rfloor=10$ 盏；一般 $n$ 盏灯的结果相同规律，为 $\lfloor\sqrt n\rfloor$ 盏。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}逐轮翻转类问题转为“每个对象被操作次数”的计数：灯 $n$ 被翻转 $\tau(n)$ 次，$\tau(n)$ 为奇数 $\Leftrightarrow$ $n$ 是完全平方数（因因子成对，唯有平方根落单）。
+\FloatBarrier
+\topichead{P24\quad 做市商价差与逆向选择：订单流为何有信息}{P24\quad 做市商价差与逆向选择:订单流为何有信息}
+{\small\color{gray}标签：Finance-Model\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：金融模型与市场结构}\par
+\textbf{题目：}某资产真实价值 $V$ 等可能为 100 或 120（先验各 $1/2$）。市场中有两类交易者到达：以概率 $\alpha=0.2$ 到达的是知情交易者，他知道 $V$：当 $V=120$ 时他必定买入，当 $V=100$ 时他必定卖出；以概率 $1-\alpha=0.8$ 到达的是流动性/噪音交易者，他不看 $V$，等概率买入或卖出。风险中性、完全竞争做市商在观察到来单之前报出买价 $B$（他愿买入的价格）和卖价 $A$（他愿卖出的价格），并只在每类订单上盈亏平衡。 (1) 求 $P(V=120\mid\text{买入})$ 与 $P(V=100\mid\text{卖出})$； (2) 求盈亏平衡的买价 $B$、卖价 $A$ 与价差 $A-B$； (3) 推导一般公式（先验各 $1/2$，知情比例 $\alpha$，价值 $L<H$），并计算 $\alpha=0$、$\alpha=0.2$、$\alpha=1$ 时的价差； (4) 解释为什么即使没有存货成本、没有订单处理成本，买卖价差仍然存在，以及知情比例与价差的关系。
+\begin{trapbox}\textbf{直觉陷阱：}常见直觉是“做市商低买高卖赚差价，所以价差可以任意为正；或者既然风险中性、无成本，竞争会把价差压到 0”。但做市商在买入订单上可能正好接住知情者“即将下跌的货”，在卖出订单上可能卖给知情者“即将上涨的货”；若按中间价 110 成交，他会系统性亏损。价差是对逆向选择（赢家诅咒）的补偿，不是单纯的手续费。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}分别求买入和卖出条件下 $V$ 的后验期望：买入成交时客户从做市商买入，成交价为卖价 $A$，零期望利润要求 $A=E[V\mid\text{买入}]$；卖出成交时客户把资产卖给做市商，成交价为买价 $B$，要求 $B=E[V\mid\text{卖出}]$。注意两类交易者在买单/卖单上的概率。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 记买入事件为 $\text{Buy}$，卖出事件为 $\text{Sell}$。知情者：$P(\text{Buy}\mid V=120)=1$，$P(\text{Buy}\mid V=100)=0$；$P(\text{Sell}\mid V=120)=0$，$P(\text{Sell}\mid V=100)=1$。噪音者：$P(\text{Buy}\mid V)=P(\text{Sell}\mid V)=1/2$，与 $V$ 无关。
+\item 对 $V=120$：$P(\text{Buy}\mid V=120)=\alpha+(1-\alpha)\frac12=0.2+0.4=0.6$；对 $V=100$：$P(\text{Buy}\mid V=100)=(1-\alpha)\frac12=0.4$。先验各 $1/2$，故 $P(V=120\mid\text{Buy})=\frac{0.5\cdot0.6}{0.5\cdot0.6+0.5\cdot0.4}=0.6$，$P(V=100\mid\text{Buy})=0.4$。对称地，$P(V=100\mid\text{Sell})=0.6$，$P(V=120\mid\text{Sell})=0.4$。
+\item 零期望利润：买入成交时客户从做市商买入，成交价为卖价 $A$，做市商卖出价值 $V$ 的资产，要求 $A=E[V\mid\text{Buy}]=0.6\cdot120+0.4\cdot100=72+40=112$；卖出成交时客户把资产卖给做市商，成交价为买价 $B$，做市商买入价值 $V$ 的资产，要求 $B=E[V\mid\text{Sell}]=0.6\cdot100+0.4\cdot120=60+48=108$。故卖价 $A=112$、买价 $B=108$，价差 $A-B=4$。
+\item 一般公式：先验各 $1/2$，价值 $L<H$，知情比例 $\alpha$。$P(\text{Buy}\mid H)=\alpha+\frac{1-\alpha}{2}=\frac{1+\alpha}{2}$，$P(\text{Buy}\mid L)=\frac{1-\alpha}{2}$。因此 $P(H\mid\text{Buy})=\frac{1+\alpha}{2}$（归一化后），$A=E[V\mid\text{Buy}]=L+(H-L)\frac{1+\alpha}{2}=\frac{L+H}{2}+\frac{\alpha(H-L)}{2}$；对称地 $B=E[V\mid\text{Sell}]=\frac{L+H}{2}-\frac{\alpha(H-L)}{2}$。价差 $A-B=\alpha(H-L)$。代入 $\alpha=0$ 价差 0；$\alpha=0.2,H-L=20$ 价差 4；$\alpha=1$ 价差 20（此时 $B=L,A=H$，知情者无利可图，市场流动性枯竭）。
+\item 直觉：价差至少覆盖“逆向选择成本”。做市商不能分辨眼前买单来自噪音者还是知情者，只能按条件期望定价；知情比例 $\alpha$ 越高，订单流中“坏消息”含量越大，成交后的条件价值越偏向不利方向，因此必须报更宽的价差。即便不存在存货风险或运营成本，只要订单流有信息不对称，正价差就是均衡现象。在单期模型中，噪音者愿意交易并支付价差，做市商用向噪音流收取的价差弥补对知情者的预期损失，从而每类订单的期望利润均为 0。 \textbf{答案：(1) $P(V=120\mid\text{买入})=0.6$，$P(V=100\mid\text{卖出})=0.6$； (2) $A=112$、$B=108$、价差 $=4$； (3) 一般 $A=\frac{L+H}{2}+\frac{\alpha(H-L)}{2}$，$B=\frac{L+H}{2}-\frac{\alpha(H-L)}{2}$，价差 $=\alpha(H-L)$；$\alpha=0,0.2,1$ 时价差分别为 $0,4,20$； (4) 价差补偿逆向选择：知情交易比例越高、价值不确定性范围越大，价差越宽，即使没有存货/处理成本也存在。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}做市商价差是对订单流信息不对称的补偿：对称二元模型中 $A=E[V\mid\text{买单}]$、$B=E[V\mid\text{卖单}]$，价差为 $\alpha(H-L)$；即使没有存货与处理成本，只要存在知情订单流，竞争均衡仍会报出正价差。
+\figph{\begin{tikzpicture}[>=Stealth,
+  card/.style={draw, rounded corners=4pt, font=\small, align=center, inner sep=5pt}]
+  \node[card, red, fill=red!10] (inf) at (0,1.0) {\textbf{知情流 ($\alpha$)}\\单边扫单（逆向选择）};
+  \node[card, teal, fill=teal!10] (noi) at (0,-1.0) {\textbf{噪音流 ($1-\alpha$)}\\随机买卖（付半价差）};
+  \node[card, blue, fill=blue!8, minimum width=2.9cm] (mm) at (4.2,0)
+    {\textbf{做市商报价}\\Ask $= \mathrm{Mid}+s$\\Bid $= \mathrm{Mid}-s$};
+  \node[card, orange!85!black, fill=orange!10] (eq) at (8.3,0)
+    {\textbf{盈亏均衡}\\$(1-\alpha)s = \alpha(\Delta V-s)$\\$\Rightarrow s = \alpha\Delta V$};
+  \draw[->, red, thick] (inf.east) -- (mm.155);
+  \draw[->, teal, thick] (noi.east) -- (mm.205);
+  \draw[->, blue, thick] (mm.east) -- (eq.west);
+  \node[orange!85!black, below=0.32cm of mm, font=\small]{价差 $\mathrm{Spread}=2s$ 随 $\alpha$ 拉宽};
+\end{tikzpicture}}{做市商价差与逆向选择均衡}{fig:p24}
+\FloatBarrier
+\topichead{P25\quad 二叉树期权定价：复制组合与风险中性概率}{P25\quad 二叉树期权定价:复制组合与风险中性概率}
+{\small\color{gray}标签：Finance-Model\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：金融模型与市场结构}\par
+\textbf{题目：}一期二叉树：股票当前价格 $S_0=100$，下一期只有两种价格：$S_u=120$ 或 $S_d=90$。无风险利率 $r=0$（为简化，一期借款/存款无利息）。考虑一份欧式看涨期权，执行价 $K=100$，到期价值 $C_u=\max(S_u-K,0)$、$C_d=\max(S_d-K,0)$。 (1) 用“股票 + 无风险债券”的复制组合求期权当前无套利价格 $C_0$ 与对冲比例 $\Delta$； (2) 用风险中性概率公式求 $C_0$，并给出风险中性概率 $q$； (3) 如果某投资者认为上涨概率（真实世界）是 0.8，他是否应该认为期权更值钱？用无套利/复制说明期权价格是否依赖真实上涨概率； (4) 若期权市价为 8，是否存在套利？说明构造。
+\begin{trapbox}\textbf{直觉陷阱：}最常见误区是把真实世界上涨概率 $p$ 代入期望收益 $(1-p)C_d+pC_u$ 再贴现，以为“大家越看好股票，看涨期权越贵”；实际上在无套利复制下，期权的价格由标的当前价格与未来两点价格唯一确定，风险中性概率 $q$ 是由 $S_0=(qS_u+(1-q)S_d)/(1+r)$ 解出的定价权重，不是对真实概率的预测。另一个错误是忘记期权到期收益非负/用错执行价。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}设复制组合为 $\Delta$ 股股票加 $B$ 元无风险债券，令其到期价值在上涨、下跌两状态分别等于 $C_u,C_d$：$\Delta S_u+B=C_u$，$\Delta S_d+B=C_d$。解出 $\Delta,B$，复制成本 $\Delta S_0+B$ 即 $C_0$。风险中性概率 $q=\frac{(1+r)S_0-S_d}{S_u-S_d}$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 到期收益：$C_u=\max(120-100,0)=20$，$C_d=\max(90-100,0)=0$。
+\item 复制：设组合为 $\Delta$ 股股票与 $B$ 元债券（$r=0$，一期后债券仍为 $B$），需满足 $\Delta\cdot120+B=20$，$\Delta\cdot90+B=0$。两式相减得 $30\Delta=20\Rightarrow\Delta=2/3$；代入第二式 $B=-90\cdot(2/3)=-60$。复制组合成本 $\Delta S_0+B=\frac23\cdot100-60=\frac{200}{3}-60=\frac{20}{3}\approx6.6667$。无套利下 $C_0=\frac{20}{3}$；对冲比例为 $\Delta=2/3$（每卖 1 份看涨需持有 $2/3$ 股并借款 60 元）。
+\item 风险中性概率：$q$ 应使股票折现价格成为鞅：$S_0=\frac{1}{1+r}(qS_u+(1-q)S_d)$，$r=0$ 时 $100=120q+90(1-q)=90+30q\Rightarrow q=1/3$。期权价格 $C_0=\frac{1}{1+r}[qC_u+(1-q)C_d]=\frac13\cdot20+\frac23\cdot0=\frac{20}{3}$，与复制一致。注意 $q$ 是定价用的风险中性权重，不是股票真实上涨概率；股票真实期望收益可以包含风险溢价，但这已反映在当前股价 $S_0=100$ 中。
+\item 真实概率为 0.8：真实期望到期收益为 $0.8\cdot20+0.2\cdot0=16$，但这并不意味着期权无套利价格应为 16；给定 $S_0=100$ 与未来价格 $120/90$，任何不按 $20/3$ 定价的市场都会产生静态套利。若真认为 $p=0.8$，投资者可以交易股票本身来表达看多观点；期权相对标的的公平价格仍由复制成本 $20/3$ 决定。
+\item 期权市价为 8：因为 $8>20/3\approx6.6667$，存在套利。构造：卖出 1 份看涨（收入 8），买入 $\frac23$ 股股票（支出 $\frac23\cdot100=\frac{200}{3}$），同时借款 60 元（收入 60）。期初净现金流入 $=8+60-\frac{200}{3}=\frac{204}{3}-\frac{200}{3}=\frac43>0$ 元。 到期现金流：多头股票价值 $\frac23 S_T$，偿还借款 60 元 $-60$，卖空看涨支付 $-\max(S_T-100,0)$。若 $S_T=120$：$\frac23\cdot120-60-20=80-60-20=0$；若 $S_T=90$：$\frac23\cdot90-60-0=60-60-0=0$。两状态到期净现金流均为 0，故期初净得的 $4/3$ 元是无风险套利利润。若市价低于 $20/3$，则反向操作（买入看涨、卖出复制组合）套利。 \textbf{答案：(1) $\Delta=\frac23$，复制组合为持有 $\frac23$ 股股票并借款 60 元，$C_0=\frac{20}{3}\approx6.6667$； (2) $q=\frac13$，风险中性定价 $C_0=\frac{20}{3}$； (3) 真实上涨概率 0.8 不改变无套利价格 $C_0=20/3$，真实期望收益 16 包含了风险溢价/风险补偿，不能直接作为定价； (4) 市价 8 时存在套利：卖出看涨、买入 $\frac23$ 股股票并借款 60 元，期初净得 $\frac43$ 元，到期两状态净现金流均为 0。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}无套利期权定价用复制组合确定，与真实概率无关：$C_0=\Delta S_0+B$，$\Delta=\frac{C_u-C_d}{S_u-S_d}$，风险中性概率 $q=\frac{(1+r)S_0-S_d}{S_u-S_d}$ 只是使标的折现价格成为鞅的定价权重；市价偏离复制成本即产生静态套利。
+\figph{\begin{tikzpicture}[>=Stealth, scale=0.86, every node/.style={font=\small}]
+  \draw[->] (-0.35,0) -- (5.75,0) node[below right]{$S_T$};
+  \draw[->] (0,-1.5) -- (0,3.05) node[above]{盈亏};
+  \draw[dashed, orange!85!black] (2.5,-1.3) -- (2.5,2.8);
+  \node[below, orange!85!black] at (2.5,-1.3) {行权价 $K$};
+  \draw[dashed, gray!70!black, thick] (-0.1,-2.6) -- (5.2,2.7);
+  \draw[teal, very thick] (-0.1,-0.5) -- (2.5,-0.5) -- (5.2,2.2);
+  \draw[blue, very thick] (-0.1,2.1) -- (2.5,-0.4) -- (5.2,-0.4);
+  \fill[orange!85!black] (2.5,-0.5) circle (1.8pt);
+  \node[anchor=west] at (5.28,2.82) {线性期货};
+  \node[anchor=west, teal] at (5.28,1.98) {Long Call};
+  \node[anchor=west, blue] at (5.28,-0.42) {Long Put};
+  \node[gray, above] at (1.2,-0.5) {$-c$};
+  \node[gray, above] at (3.9,-0.4) {$-p$};
+\end{tikzpicture}}{期权非线性到期盈亏 vs 线性期货}{fig:p25}
+\FloatBarrier
+\topichead{P26\quad 凯利准则：为何全押最终必破产}{P26\quad 凯利准则:为何全押最终必破产}
+{\small\color{gray}标签：Finance-Model\quad 难度：$\bigstar\bigstar\bigstar\bigstar$\quad 知识域：金融模型与市场结构}\par
+\textbf{题目：}某赌局每轮独立：以概率 $p=0.6$ 赢，以概率 $q=0.4$ 输；赔率公平（1 赔 1）。你有初始财富 $W_0>0$，每轮选择把当前财富的比例 $f\in[0,1]$ 下注：赢则财富变为 $W(1+f)$，输则变为 $W(1-f)$。 (1) 求使长期年化增长率（对数增长率）最大的最优下注比例 $f^*$（凯利比例），并求最大对数增长率 $g^*$ 与每轮近似几何增长因子；(2) 若每轮都全押 $f=1$，财富的长期命运如何？期望财富 $E[W_n]$ 又怎样？(3) 计算 $f=0.4$ 时的期望对数增长率，并比较 $E[W_n]$ 的增长率；解释为何“期望财富最大”会误导；(4) 若 $p=0.5$ 公平赌局，最优 $f$ 是多少？
+\begin{trapbox}\textbf{直觉陷阱：}常见误区是用期望财富最大化来决定下注比例：$E[W_{n+1}\mid W_n]=W_n[1+f(2p-1)]$，对 $f$ 线性，$p>1/2$ 时似乎 $f=1$ 最优；但长期复利路径上真正决定命运的是 $E[\ln(1+fR)]$ 而非 $\ln E[1+fR]$。全押时连续 $n$ 轮全赢概率 $0.6^n\to0$，任何一次输掉就永久破产，所以典型路径趋于 0，而稀有全赢路径把期望财富撑大。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}长期每轮的对数增长率为 $g(f)=p\ln(1+f)+q\ln(1-f)$；对 $f$ 求导并令为 0：$\frac{p}{1+f}-\frac{q}{1-f}=0\Rightarrow f^*=p-q=2p-1$。检查二阶导数为负。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 下注比例 $f$ 后，一轮财富乘数为 $1+f$（概率 $p$）或 $1-f$（概率 $q$）。$n$ 轮后 $W_n=W_0\prod_{i=1}^n(1+fR_i)$（$R_i=+1$ 概率 $p$，$-1$ 概率 $q$），故长期对数增长率 $g(f)=\lim_{n\to\infty}\frac1n\ln(W_n/W_0)=p\ln(1+f)+q\ln(1-f)$（由大数定律，$f\in[0,1)$ 且 $E|\ln(1+fR)|<\infty$）。
+\item 求导：$g'(f)=\frac{p}{1+f}-\frac{q}{1-f}$。令其为 0：$p(1-f)=q(1+f)\Rightarrow p-q=(p+q)f=f$，故 $f^*=p-q=0.6-0.4=0.2$。二阶导 $g''(f)=-\frac{p}{(1+f)^2}-\frac{q}{(1-f)^2}<0$，所以这是唯一最大值。
+\item 最大对数增长率：$g^*=0.6\ln(1.2)+0.4\ln(0.8)\approx0.6(0.1823216)+0.4(-0.2231436)\approx0.109393-0.089257=0.020136$（每轮）。几何增长因子 $e^{g^*}\approx1.020340$，约每轮 $2.034\%$ 的复利增长（注意算术期望单轮收益为 $(2p-1)f^*=0.2\cdot0.2=0.04=4\%$，波动拖累使对数增长率低于 $4\%$）。
+\item 全押 $f=1$：任何一次输（单轮概率 $q=0.4$）财富立即归零且永远无法恢复；连续 $n$ 轮全赢的概率 $p^n=0.6^n\to0$，所以 $W_n\to0$ 几乎必然（长期必破产）。但算术期望：$E[W_{n+1}\mid W_n]=W_n[p(1+f)+q(1-f)]=W_n[1+f(2p-1)]$；$f=1$ 时 $E[W_n]=W_0(1+0.2)^n=1.2^nW_0\to\infty$。期望由极少数全赢路径贡献，不能代表典型结果（非遍历性）。
+\item $f=0.4$：$g(0.4)=0.6\ln1.4+0.4\ln0.6\approx0.6(0.336472)+0.4(-0.510826)=0.201883-0.204330=-0.002447<0$。也就是说即使每轮算术期望乘数为 $1+f(2p-1)=1+0.4\cdot0.2=1.08$（期望财富指数增长 $8\%$ 每轮），典型路径的对数增长率为负，财富几乎必然趋于 0；这就是“期望财富最大”策略（$f=1$ 甚至 $f=0.4$）与典型财富最大（$f^*=0.2$）的分歧：$\ln E[W]$ 由罕见暴富路径主导，而几乎必然长期增长率用 $E[\ln W]$，由对数凹性（Jensen）有 $E[\ln(1+fR)]<\ln E[1+fR]$。
+\item $p=0.5$：$f^*=2p-1=0$，不下注；任何正 $f$ 都有 $g(f)=0.5[\ln(1+f)+\ln(1-f)]=0.5\ln(1-f^2)<0$，长期必衰减。 \textbf{答案：(1) $f^*=p-q=0.2$，$g^*=0.6\ln1.2+0.4\ln0.8\approx0.020136$ /轮，几何增长因子 $e^{g^*}\approx1.020340$； (2) 全押时 $W_n\to0$ 几乎必然（长期必破产），但 $E[W_n]=W_0\cdot1.2^n\to\infty$； (3) $g(0.4)\approx-0.002447<0$，尽管期望乘数 $1.08>1$，典型路径仍趋于 0，因为期望由稀有路径主导； (4) $p=0.5$ 时 $f^*=0$。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}凯利准则最大化 $E[\ln(1+fR)]$，公平赔率下 $f^*=2p-1$；复利世界中几乎必然增长率由对数期望而非算术期望决定，全押或过度下注即使 $E[W]$ 增长也会导致典型路径破产。
+\figph{\begin{tikzpicture}[>=Stealth, x=1.1cm, y=1cm, every node/.style={font=\small}]
+  \fill[red!15] (3.89,0) -- plot[domain=0.389:0.53, samples=20] (\x*10,{(0.6*ln(1+\x)+0.4*ln(1-\x))*45}) -- (5.3,0) -- cycle;
+  \draw[->] (-0.2,0) -- (5.8,0) node[right]{仓位 $f$};
+  \draw[->] (0,-2.6) -- (0,1.75) node[above]{$g(f)$};
+  \draw[blue, very thick, domain=0:0.53, samples=60] plot (\x*10,{(0.6*ln(1+\x)+0.4*ln(1-\x))*45});
+  \draw[dashed, blue] (2.0,0) -- (2.0,0.906);
+  \draw[dashed, teal] (1.0,0) -- (1.0,0.677);
+  \fill[blue] (2.0,0.906) circle (2pt);
+  \fill[teal] (1.0,0.677) circle (2pt);
+  \fill[red] (3.89,0) circle (2pt);
+  \node[above, blue] at (2.05,1.02) {峰值 $g(f^*)=+2.01\%$};
+  \node[below, blue] at (2.0,-0.18) {$f^*=20\%$};
+  \node[below, teal] at (0.95,-1.05) {半凯利 $10\%$};
+  \node[below, red, anchor=north] at (3.95,-0.5) {零点 $38.9\%$};
+  \node[red, anchor=west, align=left] at (5.42,-1.15) {过度下注区\\$g(f)<0$：长期几何归零};
+\end{tikzpicture}}{凯利增长率曲线 g(f)：f* = 20\%，零点 \ensuremath{\approx} 38.9\%}{fig:p26}
+\FloatBarrier
+\topichead{P27\quad 波动率拖累：算术平均 0 的收益为何长期归零}{P27\quad 波动率拖累:算术平均 0 的收益为何长期归零}
+{\small\color{gray}标签：Finance-Model\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：金融模型与市场结构}\par
+\textbf{题目：}某风险资产每年收益率独立：以概率 $1/2$ 为 $+50\%$，以概率 $1/2$ 为 $-50\%$（即年初投入 1 元，年末变为 1.5 元或 0.5 元）。 (1) 求年收益率的算术平均值与单年财富乘数的期望 $E[M]$；若持有 $n$ 年，求 $E[W_n]$。 (2) 求长期几何平均年化收益率（即 $e^{E[\ln(1+R)]}-1$）与几乎必然长期增长率，并判断 $W_n$ 几乎必然趋于多少。 (3) 计算持有 10 年的中位数财富（以 1 元初始计）与典型值，说明为何 $E[W_n]$ 与中位数差异巨大。 (4) 推广到一般独立同分布收益率：写出几何增长率与算术平均、方差的关系（小波动近似）$g\approx\mu-\frac12\sigma^2$，并指出对杠杆/波动率资产的启示。
+\begin{trapbox}\textbf{直觉陷阱：}直觉上“平均每年 0\% 收益，长期应该不赚不亏”，或者“期望财富保持 1 元，所以持有越久越安全”；但波动本身有代价：正负 50\% 交替时财富每一对年份乘 $1.5\times0.5=0.75$，几乎必然衰减，尽管罕见的长串上涨把算术期望撑在 1。错误根源是把算术平均收益 $E[R]$ 当成复利增长率，忽略了乘法下 $\ln$ 的凹性（Jensen）与波动拖累。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}一年乘数 $M=1.5$ 或 $0.5$ 各概率 $1/2$；$E[M]=(1.5+0.5)/2=1$。多年财富 $W_n=W_0\prod M_i$，取对数后 $\ln M$ 等概率为 $\ln1.5$ 或 $\ln0.5$，用大数定律求 $\frac1n\ln(W_n/W_0)$。几何年化因子为 $e^{E[\ln M]}=\sqrt{1.5\cdot0.5}$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 单年收益率 $R$ 为 $+0.5$ 或 $-0.5$，各概率 $1/2$。算术平均 $E[R]=\frac12(0.5)+\frac12(-0.5)=0$。财富乘数 $M=1+R=1.5$ 或 $0.5$，$E[M]=\frac12(1.5)+\frac12(0.5)=1$。独立持有 $n$ 年 $W_n=W_0\prod_{i=1}^nM_i$，故 $E[W_n]=W_0(E[M])^n=W_0$，期望财富始终为初始的 1 元。
+\item 对数年增长：$E[\ln M]=\frac12\ln1.5+\frac12\ln0.5=\frac12\ln(0.75)=\ln\sqrt{0.75}\approx-0.143841$。故几何平均年化收益率为 $\sqrt{0.75}-1\approx-13.40\%$（每年负增长）。由强大数定律，几乎必然 $\frac1n\ln(W_n/W_0)\to E[\ln M]<0$，因此 $W_n\to0$ 几乎必然（指数速度衰减），尽管 $E[W_n]=W_0$ 对所有 $n$ 成立。
+\item 10 年：若 10 年中出现 $k$ 次上涨、$10-k$ 次下跌，财富 $W_{10}=1.5^k\cdot0.5^{10-k}$。上涨次数 $K\sim\mathrm{Binomial}(10,1/2)$，其中位数 $K=5$（$P(K\le4)=0.377<0.5$，$P(K\le5)=0.623>0.5$），故中位数财富 $=(0.75)^5\approx0.2373$ 元；典型路径（约 5 年涨、5 年跌）约 0.24 元，远低于期望 1 元。若 $K=10$（概率 $2^{-10}\approx0.098\%$），财富 $1.5^{10}\approx57.67$ 元，正是这些极少数大涨路径把 $E[W_n]=1$ 撑住。
+\item 一般地，若各期简单收益率 $R_i$ 独立同分布且 $1+R_i>0$，几乎必然长期对数增长率为 $g=E[\ln(1+R)]$，而算术平均为 $\mu=E[R]$、方差为 $\sigma^2=\mathrm{Var}(R)$。对小额收益率，用 Taylor 展开 $\ln(1+R)\approx R-\frac12R^2$，取期望得 $g\approx\mu-\frac12(\mu^2+\sigma^2)$；在收益率较小且 $\mu$ 可忽略时即常用近似 $g\approx\mu-\frac12\sigma^2$。启示：高波动会拖累复利，即使标的算术平均收益为正，典型长期财富也可能为负增长；杠杆/波动率产品、每日重置杠杆 ETF 等会把波动拖累放大，仓位管理和控制波动是长期复利的关键。 \textbf{答案：(1) 年收益率算术平均 $0$，$E[M]=1$，$E[W_n]=W_0$； (2) 几何年化因子 $\sqrt{0.75}\approx0.8660$，几何年化收益率 $\sqrt{0.75}-1\approx-13.40\%$，且 $W_n\to0$ 几乎必然； (3) 10 年典型/中位数财富 $(0.75)^5\approx0.2373$ 元，远低于期望 1 元（少数全胜路径贡献期望）； (4) 一般 $g=E[\ln(1+R)]\approx\mu-\frac12\sigma^2$（小波动近似），波动拖累是算术平均与几何平均的差异。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}复利增长率由 $E[\ln(1+R)]$ 而非 $E[R]$ 决定：小波动下 $g\approx\mu-\frac12\sigma^2$；高波动会侵蚀长期财富，即使算术期望收益为正，典型路径（中位数）也可能持续缩水。
+\FloatBarrier
+\topichead{P28\quad 看涨—看跌平价：静态复制与套利构造}{P28\quad 看涨-看跌平价:静态复制与套利构造}
+{\small\color{gray}标签：Finance-Model\quad 难度：$\bigstar\bigstar\bigstar$\quad 知识域：金融模型与市场结构}\par
+\textbf{题目：}考虑无股息股票，当前价格 $S_0=100$。市场上存在同一到期日 $T=1$ 年、同一执行价 $K=100$ 的欧式看涨期权与欧式看跌期权。无风险连续复利利率 $r=5\%$（一年期零息债券价格 $e^{-rT}$）。 (1) 写出欧式看涨—看跌平价（put-call parity）关系，并用到期 Payoff 证明； (2) 若市场报价看涨期权 $C=12$、看跌期权 $P=3$，判断是否存在套利，求理论应有价格或套利利润，并给出具体的套利组合及到期现金流； (3) 解释平价成立需要哪些假设（欧式、同一执行价/到期日、无股息、无摩擦、可借贷/卖空），以及美式期权或支付股息时为何不再直接成立。
+\begin{trapbox}\textbf{直觉陷阱：}常见误区是把看涨与看跌的价格当成各自独立的预期收益博弈，忘记它们可由“股票 + 看跌”与“看涨 + 债券”互相复制；或者忽略 $K$ 的现值贴现，直接写 $C-P=S_0-K$（当 $r>0$ 时错）。此外若股票有股息或期权是美式，提前行权/股息会破坏静态复制，平价需调整或不再等式成立。\end{trapbox}
+\par{\color{warnc}\bfseries 提示：}比较两个组合在到期 $T$ 的 Payoff：组合 A = 买入 1 份看涨 + 持有到期支付 $K$ 的零息债券（现价 $K e^{-rT}$）；组合 B = 买入 1 份看跌 + 买入 1 股股票（现价 $S_0$）。在 $S_T$ 高于或低于 $K$ 两种情况下证明二者到期价值都等于 $\max(S_T,K)$，因此无套利下 $C+K e^{-rT}=P+S_0$。
+\par{\color{okc}\bfseries 解答：}
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+\item 设到期股价为 $S_T$。组合 A：看涨 + 面值 $K$ 的零息债券，到期价值 $C_T+K=\max(S_T-K,0)+K=\max(S_T,K)$。组合 B：看跌 + 1 股股票，到期价值 $(K-S_T)^++S_T=\max(K-S_T,0)+S_T=\max(S_T,K)$。两组合未来现金流在所有状态下完全相同，故当前价格必须相等：$C+Ke^{-rT}=P+S_0$，即 $C-P=S_0-Ke^{-rT}$。
+\item 代入数值：$Ke^{-rT}=100e^{-0.05}\approx100\times0.9512294245=95.12294245$，$S_0-Ke^{-rT}=100-95.12294245=4.87705755$。市场 $C-P=12-3=9$，远大于理论值 $4.8771$，说明看涨相对看跌被高估（或看跌被低估），存在套利。
+\item 套利构造：卖出高估组合/买入低估组合，即卖空 1 份看涨（收入 12）、借入现金 $Ke^{-rT}=95.12294245$ 元（收入 95.12294245）、买入 1 份看跌（支出 3）、买入 1 股股票（支出 100）。期初净现金流入 $12+95.12294245-3-100=4.12294245>0$，无自有资金投入。
+\item 到期现金流：卖空看涨支付 $-\max(S_T-K,0)$；看跌支付 $(K-S_T)^+$；股票价值 $S_T$；偿还借款 $K=100$。合计 $S_T-(S_T-K)^++(K-S_T)^+-K$。若 $S_T\ge K$：$S_T-(S_T-K)+0-K=0$；若 $S_T<K$：$S_T-0+(K-S_T)-K=0$。故到期净现金流恒为 0，期初约 $4.12294245$ 元是无风险套利利润。
+\item 也可直接求理论价：给定 $P=3$，无套利看涨价 $C^*=P+S_0-Ke^{-rT}=3+100-95.12294245=7.87705755$；市价 12 高估约 $4.12294245$。给定 $C=12$，理论看跌价 $P^*=C-S_0+Ke^{-rT}=12-100+95.12294245=7.12294245$；市价 3 低估约 $4.12294245$。
+\item 假设：平价是静态复制，只要求两期权为欧式（到期才行权）、同一标的、同一执行价与到期日、标的在期间不支付股息、市场无摩擦（可自由借贷/卖空、无交易成本/税、可分割），且债券无信用风险（或折现率对应无风险利率）。若标的支付股息，股票持有者会收到股息，组合 B 多出现金流，公式需改为 $C+Ke^{-rT}=P+S_0-PV(\text{股息})$（离散股息）或对连续股息率 $q$ 改为 $C+Ke^{-rT}=P+S_0e^{-qT}$；若是美式期权，可以提前行权，静态持有至到期不再是最优/复制关系变成不等式与提前行权溢价。 \textbf{答案：(1) $C+Ke^{-rT}=P+S_0$（等价 $C-P=S_0-Ke^{-rT}$）； (2) 理论 $C-P=4.8771$，实际 $C-P=9$，存在套利，利润约 $4.1229$ 元；套利为卖空看涨、借入 $Ke^{-rT}=95.1229$、买入看跌并买入股票，期初净流入 $4.1229$，到期净现金流为 0； (3) 需欧式、同一执行价与到期日、无股息、无摩擦可借贷卖空等；有股息需调整现值，美式因可提前行权不再直接成立。}
+\end{enumerate}
+\par{\color{okc}\bfseries 结论：}看涨—看跌平价是纯静态复制：$\max(S_T,K)$ 两种组合到期同现金流，故 $C+Ke^{-rT}=P+S_0$；任何偏离都给出买入低估组合、卖出高估组合并持有到期的无风险套利。
+\figph{\begin{tikzpicture}[>=Stealth, scale=0.86, every node/.style={font=\small}]
+  \draw[->] (-0.35,0) -- (5.75,0) node[below right]{$S_T$};
+  \draw[->] (0,-1.5) -- (0,3.05) node[above]{盈亏};
+  \draw[dashed, orange!85!black] (2.5,-1.3) -- (2.5,2.8);
+  \node[below, orange!85!black] at (2.5,-1.3) {行权价 $K$};
+  \draw[dashed, gray!70!black, thick] (-0.1,-2.6) -- (5.2,2.7);
+  \draw[teal, very thick] (-0.1,-0.5) -- (2.5,-0.5) -- (5.2,2.2);
+  \draw[blue, very thick] (-0.1,2.1) -- (2.5,-0.4) -- (5.2,-0.4);
+  \fill[orange!85!black] (2.5,-0.5) circle (1.8pt);
+  \node[anchor=west] at (5.28,2.82) {线性期货};
+  \node[anchor=west, teal] at (5.28,1.98) {Long Call};
+  \node[anchor=west, blue] at (5.28,-0.42) {Long Put};
+  \node[gray, above] at (1.2,-0.5) {$-c$};
+  \node[gray, above] at (3.9,-0.4) {$-p$};
+\end{tikzpicture}}{期权非线性到期盈亏 vs 线性期货}{fig:p28}
+\clearpage\section*{高频陷阱清单}
+\begin{longtable}{@{}p{0.17\linewidth}p{0.36\linewidth}p{0.42\linewidth}@{}}
+\toprule \textbf{陷阱} & \textbf{常见错误直觉} & \textbf{正确结论} \\ \midrule \endhead
+条件概率方向 & $P(A\mid B)$ 与 $P(B\mid A)$ 差不多 & 分母不同，必须按条件定义或贝叶斯重算 \\
+基率忽视 & 灵敏度高，阳性几乎一定患病 & 先验 1\%、灵敏度与特异度 95\% 时后验仅约 16.1\%，10000 人中 95 真阳对 495 假阳 \\
+独立与条件独立 & 条件独立等于独立 & 条件化会改变边际相关，零相关也不等于独立 \\
+信息提供者规则 & 主持人开门是随机事件 & 必开羊门或必报名单会转移概率：三门换门 2/3，三囚 C 为 2/3 \\
+逆向选择 & 提高利率或保费只增加收益 & 会先筛走低风险客户，留下柠檬市场甚至信贷配给 \\
+期望线性性 & 线性性需要独立，乘积期望可随便拆 & 和的期望无条件可加，乘积期望需独立或零相关 \\
+ddof 混淆 & numpy 与 pandas 的默认标准差一样 & numpy 默认 ddof=0，pandas 默认 ddof=1，小样本差异大 \\
+夏普年化 & 任何频率 SR 都乘 $\sqrt{252}$ & 仅独立同分布下按 $\sqrt N$ 缩放，自相关与波动率聚集会使其失真 \\
+正态尾部 & $5\sigma$ 几乎不会发生，t 与正态差不多 & t 自由度越小尾部越厚，$\nu\le4$ 时四阶矩不存在，正态 VaR 低估尾部 \\
+p 值 & p 值是原假设为真或纯属偶然的概率 & 是 $H_0$ 下至少同样极端的概率；20 个独立检验至少一个假阳性约 64.15\% \\
+多重检验 & 单因子 $p<0.05$ 就可上线 & 数据窥探放大假阳性，需多重检验校正、deflated Sharpe 与样本外验证 \\
+市场正和 & 有人赚钱所以交易是正和 & 衍生品毛盈亏零和，扣费用负和；正和来自风险转移、流动性与增长，且收益高度偏斜 \\
+赌徒破产与鞅 & 高胜率等于正期望，止盈止损能改变公平游戏 & 公平游戏赢到 N 的概率 i/N、期望时长 i(N\ensuremath{-}i)，负期望会被吸收壁和费用放大 \\
+Kelly 与圣彼得堡 & 期望无穷就愿付高价，全 Kelly 最优 & 对数效用压低极大收益，2 倍 Kelly 增长转负，过度下注破产，实务用半 Kelly \\
+杠杆强平 & Delta 中性无风险，强平价可忽略 mmr & 强平价含 1/L 与 mmr，资金费、基差与未实现盈亏影响 margin\_ratio，急涨可先强平空头 \\
+Black-Scholes & BS 价格是真实价格，Delta 中性无风险 & 依赖连续对冲与几何布朗运动；隐含波动率含微笑与尾部，Gamma、Vega 和跳空风险仍在 \\
+\bottomrule\end{longtable}
+\section*{参考来源}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+\item Blitzstein, J. K. \& Hwang, J. 《Introduction to Probability》（Harvard Stat 110）：条件概率的故事化直觉。
+\item Ross, S. 《A First Course in Probability》：公理化概率、期望线性性与极限定理。
+\item Zhou, X. 《A Practical Guide to Quantitative Finance Interviews》（Green Book）：面试题结构与心算。
+\item Crack, T. 《Heard on the Street》；Mosteller, F. 《Fifty Challenging Problems in Probability》：灵活概率题。
+\item Shreve, S. 《Stochastic Calculus for Finance》；Hull, J. 《Options, Futures, and Other Derivatives》：鞅、布朗运动与期权定价。
+\item Taleb, N. 《The Black Swan》；Poundstone, W. 《Fortune's Formula》：肥尾、模型风险与 Kelly 准则。
+\item 《概率论与随机过程》（北京邮电大学数学系概率教学组）：本教程的教材目录骨架（321 页，11 章）。
+\item 张宇 / 汤家凤 考研概率论与数理统计讲义：条件概率、独立性与极限定理的经典陷阱题型。
+\end{itemize}
+\vfill
+{\small\color{gray} 本文档由 QuantAtelier 生成；与 \texttt{probability\_finance\_tutorial.html} 同源同构。}
+\end{document}

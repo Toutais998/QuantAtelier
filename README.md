@@ -3,6 +3,7 @@
 面向初学者的 **零真实资金** 加密货币量化交易教学体系：图文讲义（PDF + LaTeX）、四阶段交互式网页工作台、可回放的 **交易动画剧场**、**Tauri 2 纯 Rust 桌面端**，以及仅依赖 Python 标准库的本地回测与行情抓取引擎。
 
 - **图文讲义**：[`Docs/量化交易入门.pdf`](Docs/量化交易入门.pdf)（27 页，7 章，含 6 张数据驱动插图）；源码 [`Docs/tex/量化交易入门.tex`](Docs/tex/量化交易入门.tex)，配套动画 [`Docs/tex/assets/`](Docs/tex/assets)（`anim_trade_replay.gif`、`anim_fee_drag.gif`）。原 Markdown 已归档为纯文本备份（不再维护）。
+- **概率金融量化教程**：[`Docs/概率教程/probability_finance_tutorial.html`](Docs/概率教程/probability_finance_tutorial.html)（单文件交互教程：5 模块、20 精讲主题、28 道面试/考研题、3 个 Canvas 演示、明暗主题、搜索与标签筛选）；XeLaTeX 归档源 [`Docs/概率教程/probability_finance_tutorial.tex`](Docs/概率教程/probability_finance_tutorial.tex)（46 页、20 张 TikZ 图）。
 - **网页工作台**：`web/`，纯 `HTML + CSS + JS`（零打包、零 CDN），默认落地 **总览工作台**，含 **交易回放剧场**、`Toutais` 量化档案（新增 **资金配置 4 分桶 + 交互式环形图**）、四阶段学习页与基础概念抽屉；离线可用，也可连接本地 Python 引擎或 Tauri 2 桌面引擎。
 - **桌面端**：`src-tauri/`，Tauri 2 + 纯 Rust 原生命令（零 Python 运行期依赖），直接嵌入 `web/` 静态资源，提供健康检查、数据集列表/读取、Binance/OKX 实时抓取与本地缓存、Phase 2 模拟盘状态桩。
 - **数据与回测引擎**：`engine/`，零运行期第三方依赖，用 `uv` 管理；内置 12 个确定性教学样本（BTC/ETH/SOL × 15m/1h/4h/1d），支持 Binance / OKX 公开行情抓取与 8 小时资金费率。
@@ -91,6 +92,7 @@ uv run --with matplotlib --with pillow python Docs/tex/generate_figures.py
 | `Docs/量化交易入门.pdf` | 图文版讲义（第二版，27 页） |
 | `Docs/tex/` | LaTeX 源码 `量化交易入门.tex`、插图脚本 `generate_figures.py`（含 Windows/macOS 中文字体回退）、`assets/`（6 张 PDF 插图 + 2 个 GIF） |
 | `Docs/量化交易入门.md` | 归档的纯文本备份（不再维护） |
+| `Docs/概率教程/` | 概率金融量化教程：`probability_finance_tutorial.html`（交互版，含 3 个 Canvas 演示）、`probability_finance_tutorial.tex`（XeLaTeX 归档源） |
 | `Docs/CONTRACT.md` | 引擎 ↔ 网页契约（数据集、公式、OOS 切分、指标、API、§11 Tauri 2 IPC 契约） |
 | `Docs/UI_SPEC.md`、`Docs/UI_SPEC_ITER2.md` | 基础视觉规范与第二轮（Logo / 总览 / 剧场）设计规范 |
 | `web/` | 零打包前端工作台（`index.html`、`styles.css`、`app.js`、`js/` 含 `capital.js`/`paper.js`、`assets/favicon.svg`、`data/`） |

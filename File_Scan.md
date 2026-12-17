@@ -56,9 +56,13 @@ QuantAtelier/
 │   ├── CONTRACT.md                   # Dataset/formula/OOS/metrics/API contract (§8 HTTP, §11 Tauri IPC)
 │   ├── UI_SPEC.md                    # Base "Swiss Quant Ledger" UI spec (agy T01)
 │   ├── UI_SPEC_ITER2.md              # Logo / Overview / Profile / Theater / Tour spec (agy T04)
-│   ├── HANDOFF_SUMMARY.md            # Chinese Iteration 3 handoff summary + circuit-breaker audit
+│   ├── HANDOFF_SUMMARY.md            # Chinese handoff summary (current task: probability tutorial) + circuit-breaker audit
 │   ├── CHANGED_FILES.md              # Chinese changed-file inventory
-│   └── Next_Step.md                  # Chinese follow-up backlog
+│   ├── Next_Step.md                  # Chinese follow-up backlog
+│   └── 概率教程/
+│       ├── probability_finance_tutorial.html  # Single-file interactive tutorial (5 modules, 20 topics, 28 problems,
+│       │                                      #   3 Canvas demos, 10 inline SVG figures, KaTeX CDN + offline fallback)
+│       └── probability_finance_tutorial.tex   # XeLaTeX twin (ctexart + tikz, 46 pages, 20 TikZ figures)
 ├── scripts/
 │   ├── check_parity.py               # Cross-platform (Win/macOS/Linux) JS ↔ Python parity harness (36 cases)
 │   └── check_parity.sh               # Unix twin of scripts/check_parity.py (36 cases, tolerance 2e-4)
@@ -426,6 +430,23 @@ QuantAtelier/
 | `tests/test_simulator.py` | 34 test functions: anti-cheat, fees, DCA benchmarks, funding conservation, delta neutrality, margin edge cases, metrics, validation, **OOS split math/flags/partition** | 1337 |
 | `tests/test_server.py` | 13 test functions: endpoints (incl. `/api/dataset/<id>`), `/api/fetch`, CORS, errors, static traversal guard | 366 |
 
+### 4.21 Probability tutorial (`Docs/概率教程/`)
+
+Twin deliverables built from one curriculum; no build step, no runtime dependency. HTML sections in document
+order: `#sec-intro` (hero + 5 stats) → `#sec-demos` (`#demo-lln`, `#demo-tail`, `#demo-kelly` with `#demoKelly` /
+`#demoKellyRuin` canvases) → `#sec-toc-map` (BUPT textbook TOC map, 11 chapters) → `#m1`..`#m4` (20 topic cards,
+ids `m11`..`m46`) → `#m5` (28 problem cards `p01`..`p28`) → `#sec-traps` (16-row trap table) → `#sec-refs`.
+
+| Part | Where | Notes |
+|---|---|---|
+| Theme / layout tokens | HTML `<style>` block (inline) | `:root` + `[data-theme="dark"]`, 2-column grid, sticky TOC, print rules |
+| App logic + demos | HTML inline `<script>` (bottom) | `QA_MATH` pure helpers (`normTwoTail`, `tTwoTail` via incomplete beta, `kellyGrowth/Optimal/Zero`, `mulberry32`), theme, filters, TOC spy, 3 Canvas demos |
+| Math rendering | KaTeX 0.16.11 CDN (`defer`) + `renderMathInElement` | `.math-inline` / `.math-block` wrappers; `.no-katex` monospace fallback |
+| Diagrams (10 unique) | `bayes_tree`, `fat_tail`, `option_payoff`, `kelly` (topic cards) + `markov`, `table_symmetry`, `bayes_tree`, `bid_ask`, `ruin`, `dice`, `game_tree` (problem cards) | agy T09 produced 7 SVG/TikZ pairs; `ruin`/`dice`/`game_tree` hand-coded; SVG marker ids uniquified per figure |
+| TeX structure | `probability_finance_tutorial.tex` | `ctexart` + `xeCJK`, `PREAMBLE` macros `\blk`, `\modhead`, `\topichead`, `\trapbox`, `\figph`; 20 `tikzpicture` figures; `longtable` syllabus map + trap table |
+| Compile | `cd Docs/概率教程 && xelatex -interaction=nonstopmode -output-directory=<tmp> probability_finance_tutorial.tex` (2 passes) | 46 pages, 0 errors, 0 missing chars, 1 harmless overfull hbox |
+| Key numeric anchors | 16.10% Bayes, E(HT)=4 / E(HH)=6, ruin 0.3 & 21, Kelly f*=20% / zero 38.9%, liq 90.45/109.45, pirates (97,0,1,0,2), dice V=4 / 4.25 | codex read-only audit T10c 13/13 PASS |
+
 ## 5. Fast Lookup by Task
 
 | If you need to… | Open |
@@ -442,4 +463,5 @@ QuantAtelier/
 | Change Stage 1–4 copy/sliders | `web/js/stages.js` + `web/js/pedagogy.js` |
 | Restyle base workbench | `Docs/UI_SPEC.md` → `web/styles.css` → `web/index.html` |
 | Edit textbook prose or figures | `Docs/量化交易入门.md` is archived → only when explicitly asked: `Docs/tex/量化交易入门.tex` + `Docs/tex/generate_figures.py`, recompile PDF (currently protected manual edits) |
+| Edit the probability tutorial | `Docs/概率教程/probability_finance_tutorial.html` (CSS inline, JS at bottom, `QA_MATH` helpers) and its twin `probability_finance_tutorial.tex`; keep 20 topics / 28 problems / 10 diagrams in sync; recompile TeX twice, `node --check` the inline JS |
 | Rebuild desktop exe after web changes | `cd src-tauri && cargo tauri build --no-bundle` → `src-tauri/target/release/QuantAtelier.exe` |

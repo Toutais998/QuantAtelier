@@ -14,7 +14,8 @@ the 4-bucket Capital Allocation donut, and the native desktop build (`src-tauri/
 - Everything else lives under `Docs/`: `量化交易入门.pdf` (tracked, 27 pages), `tex/量化交易入门.tex`,
   `tex/generate_figures.py`, `tex/assets/` (6 PDF figures + 2 GIFs), archived plain-text
   `量化交易入门.md` (header blockquote says it is no longer maintained — do not extend it),
-  `CONTRACT.md`, `UI_SPEC.md`, `UI_SPEC_ITER2.md`, `HANDOFF_SUMMARY.md`, `CHANGED_FILES.md`, `Next_Step.md`.
+  `CONTRACT.md`, `UI_SPEC.md`, `UI_SPEC_ITER2.md`, `HANDOFF_SUMMARY.md`, `CHANGED_FILES.md`, `Next_Step.md`,
+  and `概率教程/` (probability/finance tutorial: `probability_finance_tutorial.html` + `.tex`).
 - LaTeX intermediates (`.aux .log .toc .out .fdb_latexmk .fls .synctex.gz .xdv`) are git-ignored: build in a
   temp dir (`cd Docs/tex && xelatex -output-directory=/tmp/... 量化交易入门.tex`) and only copy the final PDF.
 - `.ai_handoff/` is git-ignored, 100% English, and holds only `INDEX.md` plus lightweight `T*.md` sheets
@@ -203,12 +204,37 @@ id with a fixture, `list_datasets` prefers the fixture and cache write still ove
   (commented sections). Never edit, overwrite, uncomment, or recompile them, and never run `generate_figures.py`
   implicitly during unrelated work; keep their git diff at zero unless the user explicitly asks to edit the textbook.
 
+### 5.6 Probability & Finance tutorial (`Docs/概率教程/`)
+
+- Two twin deliverables built from one curriculum: `probability_finance_tutorial.html` (single-file interactive
+  tutorial, zero build step) and `probability_finance_tutorial.tex` (XeLaTeX `ctexart` archive source, compiled
+  with 2 passes into a temp dir — never leave `.aux/.log/.toc` in `Docs/概率教程/`).
+- Curriculum contract: 5 modules (M1 conditional probability & Bayes traps, M2 distributions/moments/quant
+  metrics, M3 limit theorems/statistics/market game structure, M4 stochastic processes + classic finance models,
+  M5 top-quant interview brainteasers); 20 topic cards in M1–M4, each strictly "3-sentence core intuition + 1 key
+  formula + 1 finance mapping + 1 trap"; 28-problem bank in M5 with tags `Kaoyan-Trap` / `Quant-Prob` /
+  `Brainteaser-NonProb` / `Finance-Model`, each with Trap Alert, collapsible Hint and collapsible Step-by-Step
+  solution; 10 diagrams (7 agy-generated + 3 hand-coded: ruin, dice, game_tree) in both SVG and TikZ.
+- HTML rules: light/dark tokens, left sticky TOC, search + module select + 4 tag chips, KaTeX via CDN with a
+  `.no-katex` monospace fallback, 3 Canvas demos (LLN coin convergence, Normal vs Student-t, Kelly growth + ruin
+  curve, seeded PRNG), SVG marker `id`s made unique per figure (`mk-<key>-<color>-<n>`) and no SVG2
+  `context-stroke` (older-browser safe).
+- Textbook syllabus reference: only the bookmark TOC of `概率论与随机过程_北京邮电大学数学系概率教学组.pdf` (321
+  pages, 11 chapters) is referenced; never dump the whole PDF or copy it into the repo.
+- Known numeric anchors (codex-verified, keep HTML/TeX/demos in sync): Bayes 95/(95+495)=16.10%, E(HT)=4 /
+  E(HH)=6, gambler's ruin i/N=0.3 and i(N-i)=21, Kelly f*=20% / zero 38.9% / g(40%)=-0.24%, liquidation
+  90.45/109.45 (approx 90.50/109.50), pirate equilibrium (97,0,1,0,2), dice V=4 (one free reroll 4.25).
+
 ## 6. Verification Gate (run before every commit)
 
 ```bash
 uv run pytest -v                                                     # 96 tests expected
 uv run python -m py_compile engine/*.py tests/*.py Docs/tex/generate_figures.py scripts/check_parity.py
 uv run python scripts/check_parity.py                                # 36/36 cases, tolerance 2e-4 (cross-platform)
+# Probability tutorial (Docs/概率教程/): HTML/JS + TeX gate
+mkdir -p /tmp/qa_tex && cd Docs/概率教程 && xelatex -interaction=nonstopmode -output-directory=/tmp/qa_tex probability_finance_tutorial.tex
+# (run twice for TOC; expect exit 0, 0 errors, 0 missing characters; HTML inline JS must pass `node --check`)
+git status --porcelain -- Docs/概率教程/                            # only the two twin deliverables
 bash scripts/check_parity.sh                                         # Unix twin (optional on Windows)
 for f in web/app.js web/js/*.js; do node --check "$f"; done
 # Rust / Tauri 2 backend

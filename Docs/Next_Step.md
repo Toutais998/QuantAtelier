@@ -1,5 +1,36 @@
 # 后续迭代待办（NEXT STEP）
 
+- 更新时间：2026-12-18（概率金融量化教程收尾）
+- 当前基线：`main` 分支 `6e2756a` + 本次本地提交（尚未 push）
+
+## 一、本次已完成
+
+- [x] 桌面 PDF（321 页扫描版）仅提取书签目录：11 章章节结构 → `.ai_handoff/pdf_toc.json` → 教程「教材目录对照」表
+- [x] 模块 1–4 精讲：20 个主题，每个严格「3 句核心直觉 + 1 关键公式 + 1 金融映射 + 1 陷阱/要点」（含 ddof、夏普 √N、肥尾、MLE、p 值/多重检验、零和/负和/正和、马尔可夫、鞅与 OST、布朗运动与伊藤、强平价、期权 vs 期货、Kelly、圣彼得堡、LTCM、Black-Scholes 直觉）
+- [x] 模块 5 灵活题库 28 题（Kaoyan-Trap 9 / Quant-Prob 11 / Brainteaser-NonProb 3 / Finance-Model 5），含 HT vs HH、赌徒破产鞅解、圆桌放硬币、三张红黑牌、掷骰重掷、海盗分金、断棍、100 囚徒、100 盏灯、做市价差、二叉树、Kelly、波动率拖累、看涨看跌平价
+- [x] HTML 单文件交互教程（明暗主题、目录高亮、搜索 + 模块 + 4 标签筛选、KaTeX CDN + 离线降级、3 个 Canvas 演示、10 张内嵌 SVG、16 行陷阱清单）
+- [x] XeLaTeX 归档源（46 页、20 张 TikZ 图），两遍编译零错误
+- [x] agy 只读 UI/图示规范（T09，175 s）+ codex 只读数学审校（T10c，13/13 PASS）
+- [x] 根文档三件套同步（README / AGENTS / File_Scan）与 `.ai_handoff/` 清理
+
+## 二、下一迭代候选（按优先级）
+
+1. **教程 PDF 归档（可选）**：若需要离线分发的 PDF，可用 `xelatex` 两遍编译 `Docs/概率教程/probability_finance_tutorial.tex` 并复制为 `Docs/概率教程/probability_finance_tutorial.pdf`（当前未提交 PDF 以控制仓库体积；编译时请输出到临时目录，避免 `.aux/.log/.toc` 入库）。
+2. **教程与工作台联动（可选）**：在 `web/` 的 Stage 1/2 增加「跳转到概率教程相关章节」的锚点链接（需同步更新 `Docs/UI_SPEC_ITER2.md` 与 `File_Scan.md`）。
+3. **题库扩充**：当前 28 题可按标签继续追加（建议补充 Citadel/Optiver 风格的最优停止与博弈题），追加时请同时更新 HTML 与 TeX 并重跑校验。
+4. **KaTeX 本地化（可选）**：若需完全离线且不依赖 CDN，可把 KaTeX 资源放到 `Docs/概率教程/vendor/` 并改为相对路径引用（会破坏「单文件」特性，需权衡）。
+
+## 三、已知风险与维护提醒
+
+- 教程 HTML 与 TeX 是**同源生成的孪生文件**，后续若手工只改其一，两边内容会漂移；改动时请对照检查（模块数、主题数、题号、图示编号、陷阱表行数）。
+- `probability_finance_tutorial.html` 中 SVG 的 marker `id` 按图实例唯一化（`mk-<key>-<color>-<n>`），手工复制 `<figure>` 时需保持 id 唯一，否则旧版浏览器可能出现箭头错位。
+- 题库中的数值结论（贝叶斯 16.10%、HT=4/HH=6、赌徒破产 0.3/21、Kelly f*=20% / 零点 38.9%、强平价 90.45/109.45、海盗 (97,0,1,0,2) 等）已经 codex 复核；如改动任何数字，请同步更新正文、题库、演示脚本与图示标签。
+- 桌面端 exe 内嵌 `web/` 资产，本次未改 `web/`，无需重建。
+
+---
+
+## 附录：第三迭代待办（历史）
+
 - 更新时间：2026-12-17（Iteration 3 收尾）
 - 当前基线：Iteration 3 本地提交（尚未 push）
 

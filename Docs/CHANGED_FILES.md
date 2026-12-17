@@ -1,6 +1,47 @@
-# 第三迭代变更文件清单（CHANGED FILES）
+# 变更文件清单（CHANGED FILES）
 
-- 迭代：Iteration 3 — Windows 本地化 + 资金配置环形图 + 纯 Rust Tauri 2 桌面端
+- 任务：概率、金融与量化 Brainteaser 教程（5 模块 + 28 题题库 + 3 交互演示）
+- 时间：2026-12-18
+- 基线：`main` @ `6e2756a`（工作区干净）
+- 说明：仅列出纳入 Git 的文件；`.ai_handoff/` 全程被 `.gitignore` 忽略，不提交（且已按卫生规则清理临时产物）。
+
+## 当前任务（概率金融量化教程）
+
+### 一、新增文件
+
+| 文件 | 大小 | 说明 |
+|---|---|---|
+| `Docs/概率教程/probability_finance_tutorial.html` | 472,986 B | 主交互教程：单文件、零构建、明暗主题、左目录 + 搜索/模块/标签筛选、KaTeX CDN（离线降级）、3 个 Canvas 演示（4 画布）、10 张内嵌 SVG 图示（20 处实例）、20 主题卡片 + 28 题卡片（56 个 `<details>`）、北邮教材目录对照表、16 行高频陷阱清单 |
+| `Docs/概率教程/probability_finance_tutorial.tex` | 172,668 B | XeLaTeX 归档源：`ctexart` + `xeCJK` + `tikz` + `longtable`，46 页，20 张 TikZ 图，与 HTML 同源同构（模块 1–4 主题、28 题分步解答、目录对照、陷阱清单、参考来源），两遍 `xelatex` 零错误编译通过 |
+
+### 二、修改文件
+
+| 文件 | 说明 |
+|---|---|
+| `README.md` | 新增「概率金融量化教程」入口要点与 `Docs/概率教程/` 目录行（保持简洁中文） |
+| `AGENTS.md` | §1 文档清单补 `概率教程/`；新增 §5.6 概率教程契约（双交付物、KaTeX 降级、xelatex 归档、题库/主题规模、单源一致）；§6 验证门禁补 2 条教程校验命令 |
+| `File_Scan.md` | 目录树补 `Docs/概率教程/`；新增 §4.21 教程结构与图示索引；§5 快速查找补「改概率教程」入口 |
+| `Docs/HANDOFF_SUMMARY.md` | 重写为本次任务交接总结（含「熔断与降级审计」表，T01–T08 历史行 + T09/T10a/T10b/T10c 新行，与 `.ai_handoff/INDEX.md` 完全一致） |
+| `Docs/CHANGED_FILES.md` | 本文件（新增当前任务清单，原第三迭代清单降为历史附录） |
+| `Docs/Next_Step.md` | 更新为本次任务收尾状态与后续候选 |
+
+### 三、明确未改动 / 只读文件
+
+- `Docs/tex/量化交易入门.tex`、`Docs/量化交易入门.pdf`：用户手工编辑的教材，**零 diff、未重编译**。
+- `Docs/tex/generate_figures.py`、`Docs/tex/assets/`：未触碰。
+- `engine/`、`web/`、`src-tauri/`、`scripts/`、`tests/`、`data/`：本任务无改动。
+- 外部 CLI 配置（`~/.claude`、`~/.codex`、`~/.pi`）：未修改。
+
+### 四、运行时 / 临时产物（不纳入 Git）
+
+- `.ai_handoff/`（已加入 `.gitignore`）：仅保留 `INDEX.md`、`T07`、`T08`、`T09`、`T10` 英文交接单；教程构建用的临时裁剪、SVG/TikZ 原始输出、预览 HTML、DOM dump、PNG 截图、xelatex 中间目录（`_texbuild/`、`_pdfpages/`）、PDF 渲染结果均已删除。
+- 教程 LaTeX 编译的 `.aux/.log/.toc/.out` 未写入 `Docs/概率教程/`（在 `.ai_handoff/_texbuild/` 中编译并已清理）。
+
+---
+
+## 附录：第三迭代变更文件清单（历史）
+
+- 迭代：Iteration 3（历史附录） — Windows 本地化 + 资金配置环形图 + 纯 Rust Tauri 2 桌面端
 - 基线：`eb89f29`（Iteration 2）
 - 说明：仅列出纳入 Git 的本迭代文件；`src-tauri/target/`、`src-tauri/gen/`、`data/cache/`、`.ai_handoff/`、`.venv/` 均被 `.gitignore` 忽略，不提交。
 
