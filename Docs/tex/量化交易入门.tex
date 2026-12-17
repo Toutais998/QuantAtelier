@@ -73,11 +73,11 @@
 % ---------------------------------------------------------------------------
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\sffamily\color{inkmuted}QuantAtelier 量化工坊 · 配套讲义}
+\fancyhead[L]{\footnotesize\sffamily\color{inkmuted}QuantAtelier 量化工坊 · 讲义}
 \fancyhead[R]{\footnotesize\sffamily\color{inkmuted}\nouppercase{\leftmark}}
-\fancyfoot[L]{\footnotesize\sffamily\color{inkmuted}教学示例 · 不构成投资建议}
+% \fancyfoot[L]{\footnotesize\sffamily\color{inkmuted}教学示例 · 不构成投资建议}
 \fancyfoot[C]{\footnotesize\sffamily\color{inksoft}\thepage}
-\fancyfoot[R]{\footnotesize\sffamily\color{inkmuted}图文版 · 第二版}
+% \fancyfoot[R]{\footnotesize\sffamily\color{inkmuted}图文版 · 第二版}
 \renewcommand{\headrulewidth}{0.3pt}
 \renewcommand{\footrulewidth}{0pt}
 \renewcommand{\headrule}{%
@@ -94,7 +94,7 @@
   urlcolor=ledgerblue,
   pdftitle={量化交易入门：从加密市场微观结构到模拟盘},
   pdfauthor={QuantAtelier 量化工坊},
-  pdfsubject={QuantAtelier 配套讲义（图文版·第二版）},
+  pdfsubject={QuantAtelier},
   pdfkeywords={量化交易, 加密货币, 回测, 资金费率, 风险管理, 教学讲义}
 }
 
@@ -138,23 +138,23 @@
 {\sffamily\bfseries\color{ink}\fontsize{31}{39}\selectfont 量化交易入门\par}
 \vspace{0.55cm}
 {\sffamily\bfseries\color{inksoft}\fontsize{16}{23}\selectfont 从加密市场微观结构到模拟盘\par}
-\vspace{0.95cm}
-{\sffamily\color{inkmuted}\large 配套讲义 · 图文版（第二版）\par}
-\vspace{0.3cm}
-{\sffamily\color{inkmuted}\small 先算清成本、撮合与仓位风险，再讨论策略是否有正期望\par}
+% \vspace{0.95cm}
+% {\sffamily\color{inkmuted}\large 配套讲义 · 图文版（第二版）\par}
+% \vspace{0.3cm}
+% {\sffamily\color{inkmuted}\small 先算清成本、撮合与仓位风险，再讨论策略是否有正期望\par}
 
-\vfill
+% \vfill
 
-\begin{tcolorbox}[swissbox,colback=white,colframe=ledgerblue,coltitle=ledgerblue,title={教学声明}]
-\small
-本讲义仅用于教育与机制演示，全程使用教学样本与模拟账户、不涉及真实资金，不构成投资建议。文中参数、收益与回测数字均为教学示例，不代表未来表现。加密资产波动极大，可能大幅下跌甚至归零；交易所、合约、钱包与杠杆还存在技术、流动性与对手方风险。请遵守当地法律法规与税务要求，不要用无法承受损失的资金参与真实交易。
-\end{tcolorbox}
+% \begin{tcolorbox}[swissbox,colback=white,colframe=ledgerblue,coltitle=ledgerblue,title={教学声明}]
+% \small
+% 本讲义仅用于教育与机制演示，全程使用教学样本与模拟账户、不涉及真实资金，不构成投资建议。文中参数、收益与回测数字均为教学示例，不代表未来表现。加密资产波动极大，可能大幅下跌甚至归零；交易所、合约、钱包与杠杆还存在技术、流动性与对手方风险。请遵守当地法律法规与税务要求，不要用无法承受损失的资金参与真实交易。
+% \end{tcolorbox}
 
-\vspace{0.5cm}
-{\small\color{inksoft}
-QuantAtelier 量化工坊 · 配套讲义 \quad|\quad 本书 PDF 与 \LaTeX{} 源文件为最新维护版本\\
-纯文本 Markdown 文件为归档备份，不再维护，后续可能删除。\par}
-\vspace{0.4cm}
+% \vspace{0.5cm}
+% {\small\color{inksoft}
+% QuantAtelier 量化工坊 · 配套讲义 \quad|\quad 本书 PDF 与 \LaTeX{} 源文件为最新维护版本\\
+% 纯文本 Markdown 文件为归档备份，不再维护，后续可能删除。\par}
+% \vspace{0.4cm}
 \end{titlepage}
 
 % ---------------------------------------------------------------------------
@@ -168,24 +168,24 @@ QuantAtelier 量化工坊 · 配套讲义 \quad|\quad 本书 PDF 与 \LaTeX{} �
 \setcounter{page}{1}
 
 % ===========================================================================
-\section{前言与免责声明}
+% \section{前言与免责声明}
 % ===========================================================================
 
-本讲义面向有理工科数学直觉、但尚未系统接触加密交易与量化的读者。目标不是马上实盘赚钱，而是建立可计算、可复现、可证伪的框架：先算清成本、撮合与仓位风险，再讨论策略是否有正期望，最后用回测和模拟盘检验工程实现。
+% 本讲义面向有理工科数学直觉、但尚未系统接触加密交易与量化的读者。目标不是马上实盘赚钱，而是建立可计算、可复现、可证伪的框架：先算清成本、撮合与仓位风险，再讨论策略是否有正期望，最后用回测和模拟盘检验工程实现。
 
-\begin{warnbox}{免责声明}
-本讲义仅用于教育与机制演示，全程使用教学样本与模拟账户、不涉及真实资金，不构成投资建议。文中参数、收益与回测数字均为教学示例，不代表未来表现。加密资产波动极大，可能大幅下跌甚至归零；交易所、合约、钱包与杠杆还存在技术、流动性与对手方风险。请遵守当地法律法规与税务要求，不要用无法承受损失的资金参与真实交易。
-\end{warnbox}
+% \begin{warnbox}{免责声明}
+% 本讲义仅用于教育与机制演示，全程使用教学样本与模拟账户、不涉及真实资金，不构成投资建议。文中参数、收益与回测数字均为教学示例，不代表未来表现。加密资产波动极大，可能大幅下跌甚至归零；交易所、合约、钱包与杠杆还存在技术、流动性与对手方风险。请遵守当地法律法规与税务要求，不要用无法承受损失的资金参与真实交易。
+% \end{warnbox}
 
-\begin{warnbox}{反诈骗警告}
-承诺“保收益”“稳赚不赔”“内幕消息”的都是高风险信号。常见骗局包括付费带单群、会员群“老师”、伪造盈利截图、拉高出货（pump and dump）、诱导转账到个人地址或虚假交易所、索要账户控制权。真正有稳定正期望的策略不会靠卖会员费变现。本讲义不构成带单或操盘建议。
-\end{warnbox}
+% \begin{warnbox}{反诈骗警告}
+% 承诺“保收益”“稳赚不赔”“内幕消息”的都是高风险信号。常见骗局包括付费带单群、会员群“老师”、伪造盈利截图、拉高出货（pump and dump）、诱导转账到个人地址或虚假交易所、索要账户控制权。真正有稳定正期望的策略不会靠卖会员费变现。本讲义不构成带单或操盘建议。
+% \end{warnbox}
 
-\begin{notebox}{阅读方式与版本说明}
-本 PDF 与 \texttt{Docs/tex/量化交易入门.tex} 为最新维护的图文版；仓库中的 \texttt{Docs/量化交易入门.md} 仅作纯文本归档备份，不再维护。书中的全部插图均由 \texttt{Docs/tex/generate\_figures.py} 基于仓库内的确定性教学样本与 \texttt{engine/simulator.py} 真实回测输出生成，数字彼此一致。交互式网页工作台、回放剧场与两张 GIF 动画的使用方法见第 \ref{sec:workbench} 节与附录 \ref{sec:appendix-resources} 节。
-\end{notebox}
+% \begin{notebox}{阅读方式与版本说明}
+% 本 PDF 与 \texttt{Docs/tex/量化交易入门.tex} 为最新维护的图文版；仓库中的 \texttt{Docs/量化交易入门.md} 仅作纯文本归档备份，不再维护。书中的全部插图均由 \texttt{Docs/tex/generate\_figures.py} 基于仓库内的确定性教学样本与 \texttt{engine/simulator.py} 真实回测输出生成，数字彼此一致。交互式网页工作台、回放剧场与两张 GIF 动画的使用方法见第 \ref{sec:workbench} 节与附录 \ref{sec:appendix-resources} 节。
+% \end{notebox}
 
-% ===========================================================================
+% % ===========================================================================
 \section{加密市场微观结构}
 % ===========================================================================
 
@@ -549,45 +549,45 @@ N = \frac{C}{1 + 1/L},
 \end{tabularx}
 \end{table}
 
-\subsubsection{本地交互工作台与动画回放}
-\label{sec:workbench}
+% \subsubsection{本地交互工作台与动画回放}
+% \label{sec:workbench}
 
-QuantAtelier 的交互式工作台位于仓库的 \texttt{web/} 目录，无需打包器、零外部 CDN；本地 Python 引擎位于 \texttt{engine/}。两种启动方式如下：
+% QuantAtelier 的交互式工作台位于仓库的 \texttt{web/} 目录，无需打包器、零外部 CDN；本地 Python 引擎位于 \texttt{engine/}。两种启动方式如下：
 
-\begin{keybox}{启动网页工作台}
-\textbf{方式 A：纯离线教学模式。} 在仓库根目录执行
-\begin{quote}
-\code{python3 -m http.server 8000 -d web}
-\end{quote}
-然后在浏览器打开 \url{http://127.0.0.1:8000}；也可直接双击打开 \texttt{web/index.html}（\texttt{file://} 打开时自动进入离线模式，使用内置样本在浏览器本地计算）。\\[0.3em]
-\textbf{方式 B：本地 Python 引擎模式。} 在仓库根目录执行
-\begin{quote}
-\code{uv run python -m engine.server}
-\end{quote}
-默认监听 \url{http://127.0.0.1:8787}；页面右上角徽标会显示“本地引擎已连接”，此时回测由本地引擎 \texttt{/api/simulate} 计算，数据读取自 \texttt{data/fixtures} 或 \texttt{data/cache}。
-\end{keybox}
+% \begin{keybox}{启动网页工作台}
+% \textbf{方式 A：纯离线教学模式。} 在仓库根目录执行
+% \begin{quote}
+% \code{python3 -m http.server 8000 -d web}
+% \end{quote}
+% 然后在浏览器打开 \url{http://127.0.0.1:8000}；也可直接双击打开 \texttt{web/index.html}（\texttt{file://} 打开时自动进入离线模式，使用内置样本在浏览器本地计算）。\\[0.3em]
+% \textbf{方式 B：本地 Python 引擎模式。} 在仓库根目录执行
+% \begin{quote}
+% \code{uv run python -m engine.server}
+% \end{quote}
+% 默认监听 \url{http://127.0.0.1:8787}；页面右上角徽标会显示“本地引擎已连接”，此时回测由本地引擎 \texttt{/api/simulate} 计算，数据读取自 \texttt{data/fixtures} 或 \texttt{data/cache}。
+% \end{keybox}
 
-打开首页后，概览仪表盘的 Hero 区即为 \textbf{Trade Replay Theater（交易执行回放剧场）}：提供“双均线 CTA / 布林带 / 定投”预设切换（默认在 BTCUSDT 1h 上），包含 K 线价格画布与同步权益画布，支持播放/暂停、逐根步进、1x/2x/4x/8x 速度、进度拖动与重播。回放过程会在信号 K 线 $T$ 显示脉冲与“信号 T”标签，在下一根 $T+1$ 开盘显示成交标记，并在旁白栏同步解释“信号在 $T$ 收盘生成、$T+1$ 开盘成交”的反作弊执行规则；顶部 HUD 显示当前 K 线序号、净值、累计费用与持仓，帮助把静态回测数字与逐根执行过程对应起来。
+% 打开首页后，概览仪表盘的 Hero 区即为 \textbf{Trade Replay Theater（交易执行回放剧场）}：提供“双均线 CTA / 布林带 / 定投”预设切换（默认在 BTCUSDT 1h 上），包含 K 线价格画布与同步权益画布，支持播放/暂停、逐根步进、1x/2x/4x/8x 速度、进度拖动与重播。回放过程会在信号 K 线 $T$ 显示脉冲与“信号 T”标签，在下一根 $T+1$ 开盘显示成交标记，并在旁白栏同步解释“信号在 $T$ 收盘生成、$T+1$ 开盘成交”的反作弊执行规则；顶部 HUD 显示当前 K 线序号、净值、累计费用与持仓，帮助把静态回测数字与逐根执行过程对应起来。
 
-两张配套 GIF 动画已随仓库提供，可直接用浏览器或 macOS“预览 / 快速查看”打开，无需安装依赖：
-\begin{itemize}
-\item \path{Docs/tex/assets/anim_trade_replay.gif}：ETHUSDT 1h 布林带首笔交易附近的 K 线与布林带逐根回放，含买卖成交标记、权益与累计费用 HUD。
-\item \path{Docs/tex/assets/anim_fee_drag.gif}：BTCUSDT 1h 双均线（fast=2 / slow=5）毛收益与净收益对比的逐根回放，展示手续费与滑点如何持续拉大两条曲线的缺口。
-\end{itemize}
-若需重新生成静态插图与 GIF，可在仓库根目录执行 \code{uv run --with matplotlib --with pillow python} \\
-\code{Docs/tex/generate_figures.py}，生成脚本具有确定性、可重复运行。
+% 两张配套 GIF 动画已随仓库提供，可直接用浏览器或 macOS“预览 / 快速查看”打开，无需安装依赖：
+% \begin{itemize}
+% \item \path{Docs/tex/assets/anim_trade_replay.gif}：ETHUSDT 1h 布林带首笔交易附近的 K 线与布林带逐根回放，含买卖成交标记、权益与累计费用 HUD。
+% \item \path{Docs/tex/assets/anim_fee_drag.gif}：BTCUSDT 1h 双均线（fast=2 / slow=5）毛收益与净收益对比的逐根回放，展示手续费与滑点如何持续拉大两条曲线的缺口。
+% \end{itemize}
+% 若需重新生成静态插图与 GIF，可在仓库根目录执行 \code{uv run --with matplotlib --with pillow python} \\
+% \code{Docs/tex/generate_figures.py}，生成脚本具有确定性、可重复运行。
 
-\subsubsection{Tauri 2 桌面端打包路线}
+% \subsubsection{Tauri 2 桌面端打包路线}
 
-阶段一把 QuantAtelier 网页界面与本机引擎封装为桌面应用。推荐 Tauri 2：前端沿用无打包器的 ES Module 页面，后端用轻量 Rust 壳承载本地引擎或通过本地 HTTP 桥接。产物分两条线：macOS 版本命名为 \texttt{Toutais-Mac}，Windows 版本命名为 \texttt{Toutais-PC}。桌面端只监听本机回环地址，不上传用户数据；数据、回测结果与日志保存在本地。教学阶段可先做无签名本地构建，重点是验证“打开即用、离线可跑、回测与网页一致”。
+% 阶段一把 QuantAtelier 网页界面与本机引擎封装为桌面应用。推荐 Tauri 2：前端沿用无打包器的 ES Module 页面，后端用轻量 Rust 壳承载本地引擎或通过本地 HTTP 桥接。产物分两条线：macOS 版本命名为 \texttt{Toutais-Mac}，Windows 版本命名为 \texttt{Toutais-PC}。桌面端只监听本机回环地址，不上传用户数据；数据、回测结果与日志保存在本地。教学阶段可先做无签名本地构建，重点是验证“打开即用、离线可跑、回测与网页一致”。
 
-\subsubsection{轻量 Linux 模拟盘守护进程}
+% \subsubsection{轻量 Linux 模拟盘守护进程}
 
-规划一台名为 \texttt{Toutais-Linux} 的轻量 Linux 主机，配置 2 vCPU / 2 GiB，专门运行 24/7 模拟盘守护进程。关键约束：\textbf{不在该机器上编译代码，也不做网格搜索}——编译和参数寻优在开发机完成，只部署冻结后的产物、配置与数据快照。守护进程职责：① 定时读取缓存或拉取行情，失败时指数退避；② 用同一引擎生成信号，在模拟账户按下一根开盘价成交；③ 执行风控（回撤、单日亏损、仓位与杠杆上限）；④ 输出日志、心跳和状态接口；⑤ 崩溃自动重启，日志轮转并限制磁盘内存。模拟盘阶段不接入真实交易密钥，不连接真实下单接口，所有订单只写入本地模拟账本。本讲义不建议读者进行真实交易。
+% 规划一台名为 \texttt{Toutais-Linux} 的轻量 Linux 主机，配置 2 vCPU / 2 GiB，专门运行 24/7 模拟盘守护进程。关键约束：\textbf{不在该机器上编译代码，也不做网格搜索}——编译和参数寻优在开发机完成，只部署冻结后的产物、配置与数据快照。守护进程职责：① 定时读取缓存或拉取行情，失败时指数退避；② 用同一引擎生成信号，在模拟账户按下一根开盘价成交；③ 执行风控（回撤、单日亏损、仓位与杠杆上限）；④ 输出日志、心跳和状态接口；⑤ 崩溃自动重启，日志轮转并限制磁盘内存。模拟盘阶段不接入真实交易密钥，不连接真实下单接口，所有订单只写入本地模拟账本。本讲义不建议读者进行真实交易。
 
-\textbf{典型失败模式。} 时间戳错位或漏 K 线；回测与模拟盘使用不同费率；把编译与网格搜索塞进 2 GiB 小机器导致内存耗尽；进程无人监控；误接真实交易密钥。
+% \textbf{典型失败模式。} 时间戳错位或漏 K 线；回测与模拟盘使用不同费率；把编译与网格搜索塞进 2 GiB 小机器导致内存耗尽；进程无人监控；误接真实交易密钥。
 
-\textbf{网页操作步骤。} 打开“4 模拟盘与部署架构”Tab，在模拟下单票填写方向、数量与价格，提交后查看持仓与盈亏账本；观察风控日志中的最大回撤与仓位拦截记录。查看两张路线图卡片：\texttt{Phase 1: Tauri 2 桌面端}（\texttt{Toutais-Mac} / \texttt{Toutais-PC}）与 \texttt{Phase 2: 轻量 Linux 守护进程}（\texttt{Toutais-Linux}，2 vCPU / 2 GiB，规划中）。连续提交模拟订单把仓位推到风控上限，确认拦截日志记录该事件。
+% \textbf{网页操作步骤。} 打开“4 模拟盘与部署架构”Tab，在模拟下单票填写方向、数量与价格，提交后查看持仓与盈亏账本；观察风控日志中的最大回撤与仓位拦截记录。查看两张路线图卡片：\texttt{Phase 1: Tauri 2 桌面端}（\texttt{Toutais-Mac} / \texttt{Toutais-PC}）与 \texttt{Phase 2: 轻量 Linux 守护进程}（\texttt{Toutais-Linux}，2 vCPU / 2 GiB，规划中）。连续提交模拟订单把仓位推到风控上限，确认拦截日志记录该事件。
 
 % ===========================================================================
 \section{回测五大陷阱}
@@ -688,17 +688,18 @@ QuantAtelier 的交互式工作台位于仓库的 \texttt{web/} 目录，无需�
 \item \textbf{研究习惯}：为每个想法写一页纸的假设、数据来源、成本假设、样本区间与证伪标准；保留失败实验记录，它们比成功截图更有价值。
 \end{itemize}
 
-\subsection{反诈骗提醒（再次强调）}
+% \subsection{反诈骗提醒（再次强调）}
 
-\begin{enumerate}
-\item \textbf{付费带单群}：以“老师”“内部策略”为名收取会员费、喊单费，或诱导你用特定链接开户；真正的交易能力不靠卖群费变现。
-\item \textbf{保收益承诺}：任何“月化 20\%”“稳赚不赔”“回撤为零”都不符合风险—收益常识；承诺保本保收益基本可判定为骗局。
-\item \textbf{拉高出货}：在群内集中推荐低流动性小币种，制造上涨假象后出货；不要根据聊天记录或截图下单。
-\item \textbf{冒充客服/平台}：要求下载非官方应用、转账到个人地址、提供验证码或远程控制，都是典型诈骗手法。
-\item \textbf{跟单与代操}：不要交出账户控制权，不要向陌生人开放 API 交易权限；模拟盘和真实账户要物理隔离。
-\end{enumerate}
+% \begin{enumerate}
+% \item \textbf{付费带单群}：以“老师”“内部策略”为名收取会员费、喊单费，或诱导你用特定链接开户；真正的交易能力不靠卖群费变现。
+% \item \textbf{保收益承诺}：任何“月化 20\%”“稳赚不赔”“回撤为零”都不符合风险—收益常识；承诺保本保收益基本可判定为骗局。
+% \item \textbf{拉高出货}：在群内集中推荐低流动性小币种，制造上涨假象后出货；不要根据聊天记录或截图下单。
+% \item \textbf{冒充客服/平台}：要求下载非官方应用、转账到个人地址、提供验证码或远程控制，都是典型诈骗手法。
+% \item \textbf{跟单与代操}：不要交出账户控制权，不要向陌生人开放 API 交易权限；模拟盘和真实账户要物理隔离。
+% \end{enumerate}
 
 % ===========================================================================
+\clearpage
 \section{附录}
 % ===========================================================================
 
@@ -792,7 +793,7 @@ Delta 中性 & Delta Neutral & 组合对标的价格的净敏感度约为零 \\
 
 \subsection{推荐练习清单}
 
-以下练习可在 QuantAtelier 离线模式下完成。每做完一个写三句话：观察到了什么、为什么、下次如何改进。
+% 以下练习可在 QuantAtelier 离线模式下完成。每做完一个写三句话：观察到了什么、为什么、下次如何改进。
 
 \begin{exercisebox}{阶段一（定投基准）}
 \begin{enumerate}
@@ -830,26 +831,26 @@ Delta 中性 & Delta Neutral & 组合对标的价格的净敏感度约为零 \\
 \end{enumerate}
 \end{exercisebox}
 
-\subsection{配套资源与复现}
-\label{sec:appendix-resources}
+% \subsection{配套资源与复现}
+% \label{sec:appendix-resources}
 
-\textbf{文件位置。} 最新图文版为 \texttt{Docs/量化交易入门.pdf}，源文件为 \texttt{Docs/tex/量化交易入门.tex}，插图、动画与生成脚本位于 \texttt{Docs/tex/} 及其 \texttt{assets/} 子目录；纯文本 \texttt{Docs/量化交易入门.md} 已在文件头部标注归档、不再维护。
+% \textbf{文件位置。} 最新图文版为 \texttt{Docs/量化交易入门.pdf}，源文件为 \texttt{Docs/tex/量化交易入门.tex}，插图、动画与生成脚本位于 \texttt{Docs/tex/} 及其 \texttt{assets/} 子目录；纯文本 \texttt{Docs/量化交易入门.md} 已在文件头部标注归档、不再维护。
 
-\textbf{重新生成图表。} 在仓库根目录执行：
-\begin{quote}
-\code{uv run --with matplotlib --with pillow python Docs/tex/generate_figures.py}
-\end{quote}
-脚本固定使用 Hiragino Sans GB 字体、\code{axes.unicode_minus = False}，并在保存前逐一检查文本字形覆盖，发现缺字即报错。脚本基于 \texttt{data/fixtures/} 中的确定性教学样本与 \texttt{engine/simulator.py} 的真实输出，生成 \texttt{fig01}--\texttt{fig06} 六张矢量 PDF 插图，以及两张小于 2 MB 的 GIF 动画：
-\begin{itemize}
-\item \path{Docs/tex/assets/fig01_kline_orderbook.pdf}；\path{Docs/tex/assets/fig02_fee_drag.pdf}；\path{Docs/tex/assets/fig03_trend_vs_reversion.pdf}；
-\item \path{Docs/tex/assets/fig04_funding_arb.pdf}；\path{Docs/tex/assets/fig05_overfit_lookahead.pdf}；\path{Docs/tex/assets/fig06_trade_storyboard.pdf}；
-\item \path{Docs/tex/assets/anim_trade_replay.gif} 与 \path{Docs/tex/assets/anim_fee_drag.gif}（用浏览器或系统“预览”直接打开）。
-\end{itemize}
+% \textbf{重新生成图表。} 在仓库根目录执行：
+% \begin{quote}
+% \code{uv run --with matplotlib --with pillow python Docs/tex/generate_figures.py}
+% \end{quote}
+% 脚本固定使用 Hiragino Sans GB 字体、\code{axes.unicode_minus = False}，并在保存前逐一检查文本字形覆盖，发现缺字即报错。脚本基于 \texttt{data/fixtures/} 中的确定性教学样本与 \texttt{engine/simulator.py} 的真实输出，生成 \texttt{fig01}--\texttt{fig06} 六张矢量 PDF 插图，以及两张小于 2 MB 的 GIF 动画：
+% \begin{itemize}
+% \item \path{Docs/tex/assets/fig01_kline_orderbook.pdf}；\path{Docs/tex/assets/fig02_fee_drag.pdf}；\path{Docs/tex/assets/fig03_trend_vs_reversion.pdf}；
+% \item \path{Docs/tex/assets/fig04_funding_arb.pdf}；\path{Docs/tex/assets/fig05_overfit_lookahead.pdf}；\path{Docs/tex/assets/fig06_trade_storyboard.pdf}；
+% \item \path{Docs/tex/assets/anim_trade_replay.gif} 与 \path{Docs/tex/assets/anim_fee_drag.gif}（用浏览器或系统“预览”直接打开）。
+% \end{itemize}
 
-\textbf{编译本书。} 在仓库的 \texttt{Docs/tex/} 目录下执行两次 XeLaTeX（以正确生成目录与交叉引用）；建议把编译中间文件放到临时目录，避免在仓库中留下 \texttt{.aux}、\texttt{.log}、\texttt{.toc} 等中间文件：
-\begin{quote}
-\code{PATH=/Library/TeX/texbin:\$PATH xelatex -output-directory=/tmp/qa-build 量化交易入门.tex}
-\end{quote}
-编译完成后再运行一次以更新目录与引用，然后把生成的 PDF 复制为 \texttt{Docs/量化交易入门.pdf}。若需查看交互式网页工作台，回到仓库根目录按第 \ref{sec:workbench} 节的方式启动离线静态服务或本地引擎，打开浏览器中的 Trade Replay Theater 即可逐根回放。
+% \textbf{编译本书。} 在仓库的 \texttt{Docs/tex/} 目录下执行两次 XeLaTeX（以正确生成目录与交叉引用）；建议把编译中间文件放到临时目录，避免在仓库中留下 \texttt{.aux}、\texttt{.log}、\texttt{.toc} 等中间文件：
+% \begin{quote}
+% \code{PATH=/Library/TeX/texbin:\$PATH xelatex -output-directory=/tmp/qa-build 量化交易入门.tex}
+% \end{quote}
+% 编译完成后再运行一次以更新目录与引用，然后把生成的 PDF 复制为 \texttt{Docs/量化交易入门.pdf}。若需查看交互式网页工作台，回到仓库根目录按第 \ref{sec:workbench} 节的方式启动离线静态服务或本地引擎，打开浏览器中的 Trade Replay Theater 即可逐根回放。
 
 \end{document}
